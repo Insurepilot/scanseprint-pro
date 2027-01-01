@@ -327,16 +327,31 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!supabase || !user) return;
     setOnboardErr('');
-    const slug = slugifyShopName(newShopSlug || newShopName);
-    if (!newShopName.trim() || !slug) {
+    const baseSlug = slugifyShopName(newShopSlug || newShopName);
+    if (!newShopName.trim() || !baseSlug) {
       setOnboardErr('Please enter a valid Shop Name and URL slug.');
       return;
     }
     setCreatingShop(true);
     try {
-      const { error } = await supabase.from('shops').insert({
+      // 1. Check if this owner already has a shop (prevents duplicate slug error!)
+      const { data: existingMine } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', user.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingMine) {
+        await refreshShop();
+        showToast('Loaded your existing shop!');
+        return;
+      }
+
+      // 2. Try creating with requested slug
+      let { error } = await supabase.from('shops').insert({
         owner_id: user.id,
-        slug,
+        slug: baseSlug,
         name: newShopName.trim(),
         owner_name: user.user_metadata?.full_name || '',
         phone: newShopPhone.trim(),
@@ -345,9 +360,30 @@ export default function DashboardPage() {
         tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
         is_open: true,
       });
+
+      // 3. If slug is already taken by someone else, automatically add a short unique suffix
+      if (error?.code === '23505') {
+        const uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+        const retry = await supabase.from('shops').insert({
+          owner_id: user.id,
+          slug: uniqueSlug,
+          name: newShopName.trim(),
+          owner_name: user.user_metadata?.full_name || '',
+          phone: newShopPhone.trim(),
+          upi_id: newShopUpi.trim(),
+          address: newShopAddress.trim(),
+          tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
+          is_open: true,
+        });
+        error = retry.error;
+        if (!error) {
+          showToast(`That URL was taken — created /s/${uniqueSlug} instead!`);
+        }
+      }
+
       if (error) throw error;
       await refreshShop();
-      showToast('Your live print shop is ready!');
+      showToast('Your live print shop & QR standee are ready!');
     } catch (err) {
       setOnboardErr(err instanceof Error ? err.message : 'Could not create shop');
     } finally {

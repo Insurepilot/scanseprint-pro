@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { getSupabaseBrowser, rowToShop, slugifyShopName } from '@/lib/supabase-browser';
 import { Shop } from '@/lib/types';
@@ -32,6 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const supabase = getSupabaseBrowser();
 
+  // Prevent concurrent getSession() + onAuthStateChange() double-inserts
+  const inFlightRef = useRef<Promise<Shop | null> | null>(null);
+
   const ensureAndLoadShop = useCallback(
     async (activeUser: User | null): Promise<Shop | null> => {
       if (!supabase || !activeUser) {
@@ -39,78 +42,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
 
-      // 1. Check if owner already has a shop
-      const { data: existing } = await supabase
-        .from('shops')
-        .select('*')
-        .eq('owner_id', activeUser.id)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (existing) {
-        const mapped = rowToShop(existing);
-        setShop(mapped);
-        return mapped;
+      if (inFlightRef.current) {
+        return inFlightRef.current;
       }
 
-      // 2. If user just confirmed email after signing up with pending_shop metadata, auto-create it!
-      const meta = activeUser.user_metadata || {};
-      if (meta.pending_shop_name) {
-        const baseSlug =
-          slugifyShopName(meta.pending_shop_slug || meta.pending_shop_name) ||
-          `shop-${activeUser.id.slice(0, 6)}`;
-        const uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 5)}`;
-
-        const { data: created, error } = await supabase
-          .from('shops')
-          .insert({
-            owner_id: activeUser.id,
-            slug: meta.pending_shop_slug || baseSlug,
-            name: meta.pending_shop_name,
-            owner_name: meta.full_name || '',
-            phone: meta.phone || '',
-            upi_id: meta.upi_id || '',
-            address: meta.address || '',
-            tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
-            is_open: true,
-          })
-          .select('*')
-          .maybeSingle();
-
-        if (!error && created) {
-          const mapped = rowToShop(created);
-          setShop(mapped);
-          return mapped;
-        }
-
-        // Retry with unique slug if slug already taken
-        if (error?.code === '23505') {
-          const { data: retry } = await supabase
+      const work = (async (): Promise<Shop | null> => {
+        try {
+          // 1. Always look up existing shop for this owner first
+          const { data: existing } = await supabase
             .from('shops')
-            .insert({
-              owner_id: activeUser.id,
-              slug: uniqueSlug,
-              name: meta.pending_shop_name,
-              owner_name: meta.full_name || '',
-              phone: meta.phone || '',
-              upi_id: meta.upi_id || '',
-              address: meta.address || '',
-              tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
-              is_open: true,
-            })
             .select('*')
+            .eq('owner_id', activeUser.id)
+            .order('created_at', { ascending: true })
+            .limit(1)
             .maybeSingle();
-          if (retry) {
-            const mapped = rowToShop(retry);
+
+          if (existing) {
+            const mapped = rowToShop(existing);
             setShop(mapped);
             return mapped;
           }
-        }
-      }
 
-      setShop(null);
-      return null;
+          // 2. If signed up with pending shop metadata, auto-create once
+          const meta = activeUser.user_metadata || {};
+          if (meta.pending_shop_name) {
+            const baseSlug =
+              slugifyShopName(meta.pending_shop_slug || meta.pending_shop_name) ||
+              `shop-${activeUser.id.slice(0, 6)}`;
+
+            const tryInsert = async (slugToUse: string) =>
+              supabase
+                .from('shops')
+                .insert({
+                  owner_id: activeUser.id,
+                  slug: slugToUse,
+                  name: meta.pending_shop_name,
+                  owner_name: meta.full_name || '',
+                  phone: meta.phone || '',
+                  upi_id: meta.upi_id || '',
+                  address: meta.address || '',
+                  tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
+                  is_open: true,
+                })
+                .select('*')
+                .maybeSingle();
+
+            let { data: created, error } = await tryInsert(baseSlug);
+
+            // Re-check owner first in case another tab/event just inserted it
+            if (error?.code === '23505') {
+              const { data: mineNow } = await supabase
+                .from('shops')
+                .select('*')
+                .eq('owner_id', activeUser.id)
+                .order('created_at', { ascending: true })
+                .limit(1)
+                .maybeSingle();
+
+              if (mineNow) {
+                const mapped = rowToShop(mineNow);
+                setShop(mapped);
+                return mapped;
+              }
+
+              // Slug taken by another shop — append short unique suffix
+              const uniqueSlug = `${baseSlug}-${activeUser.id.slice(0, 4)}`;
+              const retry = await tryInsert(uniqueSlug);
+              created = retry.data;
+              error = retry.error;
+            }
+
+            if (!error && created) {
+              const mapped = rowToShop(created);
+              setShop(mapped);
+              return mapped;
+            }
+          }
+
+          setShop(null);
+          return null;
+        } finally {
+          inFlightRef.current = null;
+        }
+      })();
+
+      inFlightRef.current = work;
+      return work;
     },
     [supabase]
   );
@@ -134,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       async (_event, newSession) => {
+        if (!mounted) return;
         setSession(newSession);
         setUser(newSession?.user ?? null);
         if (newSession?.user) {
@@ -141,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setShop(null);
         }
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     );
 

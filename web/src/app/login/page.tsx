@@ -102,27 +102,48 @@ export default function LoginPage() {
 
         // If session returned immediately (email confirm off), create real shop row right now
         if (data.session && data.user) {
-          const { error: shopErr } = await supabase.from('shops').insert({
-            owner_id: data.user.id,
-            slug: cleanSlug,
-            name: shopName.trim(),
-            owner_name: ownerName.trim(),
-            phone: phone.trim(),
-            upi_id: upiId.trim(),
-            address: address.trim(),
-            tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
-            is_open: true,
-          });
-          if (shopErr && shopErr.code !== '23505') {
-            throw shopErr;
+          const { data: existingMine } = await supabase
+            .from('shops')
+            .select('id')
+            .eq('owner_id', data.user.id)
+            .limit(1)
+            .maybeSingle();
+
+          if (!existingMine) {
+            let { error: shopErr } = await supabase.from('shops').insert({
+              owner_id: data.user.id,
+              slug: cleanSlug,
+              name: shopName.trim(),
+              owner_name: ownerName.trim(),
+              phone: phone.trim(),
+              upi_id: upiId.trim(),
+              address: address.trim(),
+              tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
+              is_open: true,
+            });
+            if (shopErr?.code === '23505') {
+              const retry = await supabase.from('shops').insert({
+                owner_id: data.user.id,
+                slug: `${cleanSlug}-${Math.random().toString(36).slice(2, 6)}`,
+                name: shopName.trim(),
+                owner_name: ownerName.trim(),
+                phone: phone.trim(),
+                upi_id: upiId.trim(),
+                address: address.trim(),
+                tagline: 'Fast QR Print • B&W • Color • Instant Pickup',
+                is_open: true,
+              });
+              shopErr = retry.error;
+            }
+            if (shopErr) throw shopErr;
           }
           await refreshShop();
           router.push('/dashboard');
         } else {
           setSuccessMsg(
             t(
-              'Account created! Please check your email inbox and click the confirmation link, then sign in to open your live shop dashboard.',
-              'अकाउंट बन गया! कृपया अपना ईमेल इनबॉक्स खोलें और कन्फर्मेशन लिंक पर क्लिक करें, फिर लॉगिन करें।'
+              'Account created! Please check your email inbox (and Spam/Promotions folder) and click Verify to activate your shop dashboard.',
+              'अकाउंट बन गया! कृपया ईमेल इनबॉक्स (या Spam फोल्डर) में जाकर Verify लिंक पर क्लिक करें, फिर लॉगिन करें।'
             )
           );
           setMode('login');
