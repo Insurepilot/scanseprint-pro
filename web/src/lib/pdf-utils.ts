@@ -57,16 +57,34 @@ export async function imagesToPdf(files: File[], fitMargin = 20): Promise<Uint8A
   return pdfDoc.save();
 }
 
-export async function rasterToJpegBytes(file: File, quality = 0.85): Promise<Uint8Array> {
-  const bitmap = await createImageBitmap(file);
+function loadHtmlImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`Could not decode image: ${file.name}`));
+    };
+    img.src = url;
+  });
+}
+
+export async function rasterToJpegBytes(file: File, quality = 0.9): Promise<Uint8Array> {
+  const img = await loadHtmlImage(file);
+  const w = img.naturalWidth || img.width || 800;
+  const h = img.naturalHeight || img.height || 600;
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas not supported');
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
   const blob: Blob = await new Promise((resolve, reject) =>
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error('Image conversion failed'))),
@@ -271,7 +289,9 @@ export async function resizeImageToExactKb(params: {
   heightPx: number;
   targetKb: number;
 }): Promise<{ blob: Blob; qualityUsed: number; sizeKb: number }> {
-  const bitmap = await createImageBitmap(params.file);
+  const img = await loadHtmlImage(params.file);
+  const srcW = img.naturalWidth || img.width || 1;
+  const srcH = img.naturalHeight || img.height || 1;
   const canvas = document.createElement('canvas');
   canvas.width = params.widthPx;
   canvas.height = params.heightPx;
@@ -281,20 +301,20 @@ export async function resizeImageToExactKb(params: {
   // Center-crop cover fit
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, params.widthPx, params.heightPx);
-  const srcRatio = bitmap.width / bitmap.height;
+  const srcRatio = srcW / srcH;
   const dstRatio = params.widthPx / params.heightPx;
   let sx = 0;
   let sy = 0;
-  let sw = bitmap.width;
-  let sh = bitmap.height;
+  let sw = srcW;
+  let sh = srcH;
   if (srcRatio > dstRatio) {
-    sw = bitmap.height * dstRatio;
-    sx = (bitmap.width - sw) / 2;
+    sw = srcH * dstRatio;
+    sx = (srcW - sw) / 2;
   } else {
-    sh = bitmap.width / dstRatio;
-    sy = (bitmap.height - sh) / 2;
+    sh = srcW / dstRatio;
+    sy = (srcH - sh) / 2;
   }
-  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, params.widthPx, params.heightPx);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, params.widthPx, params.heightPx);
 
   const targetBytes = params.targetKb * 1024;
   let low = 0.08;

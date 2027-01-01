@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PrintPay Agent v1.0.4</title>
+    <title>PrintPay Agent v1.0.5</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="header">
       <div>
-        <h1>PrintPay <span class="badge">v1.0.4</span></h1>
+        <h1>PrintPay <span class="badge">v1.0.5</span></h1>
         <p id="statusSubtitle" class="sub">Checking pairing status…</p>
       </div>
       <div id="statusDot" class="dot offline"></div>
@@ -67,6 +67,13 @@
           <div class="stage-label" id="stageLabel">Ready — click Test Demo Print to save &amp; open a real proof sheet!</div>
           <div class="progress-track">
             <div class="progress-fill" id="stageProgress" style="width: 0%"></div>
+          </div>
+          <div class="cmyk-bars">
+            <span class="ink c"><i></i></span>
+            <span class="ink m"><i></i></span>
+            <span class="ink y"><i></i></span>
+            <span class="ink k"><i></i></span>
+            <span id="stageStepPill" class="step-pill">IDLE</span>
           </div>
           <div class="stage-meta">
             <span>Done: <strong id="printedCount">0</strong></span>

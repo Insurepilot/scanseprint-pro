@@ -30,7 +30,7 @@ let currentPrintState = {
   lastOutputPath: '',
 };
 
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const DEFAULT_SERVER_URL = 'https://scanseprint-pro.vercel.app';
 
 function getDemoOutputDir() {
@@ -107,19 +107,7 @@ function getConfigPath() {
 }
 
 function loadConfig() {
-  try {
-    const p = getConfigPath();
-    if (fs.existsSync(p)) {
-      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
-      if (!parsed.token && (!parsed.serverUrl || parsed.serverUrl === 'http://localhost:3000')) {
-        parsed.serverUrl = DEFAULT_SERVER_URL;
-      }
-      return parsed;
-    }
-  } catch {
-    // ignore corrupt config
-  }
-  return {
+  const defaults = {
     serverUrl: DEFAULT_SERVER_URL,
     token: '',
     shopName: '',
@@ -127,8 +115,33 @@ function loadConfig() {
     paused: false,
     autoPrintEnabled: true,
     launchOnStartup: false,
-    printerMap: { bw: DEMO_PRINTER_NAME, color: DEMO_PRINTER_NAME, a3: DEMO_PRINTER_NAME, legal: DEMO_PRINTER_NAME },
+    printerMap: {
+      bw: DEMO_PRINTER_NAME,
+      color: DEMO_PRINTER_NAME,
+      a3: DEMO_PRINTER_NAME,
+      legal: DEMO_PRINTER_NAME,
+    },
   };
+  try {
+    const p = getConfigPath();
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const merged = {
+        ...defaults,
+        ...parsed,
+        autoPrintEnabled: parsed.autoPrintEnabled !== false,
+        paused: Boolean(parsed.paused),
+        printerMap: { ...defaults.printerMap, ...(parsed.printerMap || {}) },
+      };
+      if (!merged.token && (!merged.serverUrl || merged.serverUrl === 'http://localhost:3000')) {
+        merged.serverUrl = DEFAULT_SERVER_URL;
+      }
+      return merged;
+    }
+  } catch {
+    // ignore corrupt config
+  }
+  return defaults;
 }
 
 let config = null;
@@ -246,7 +259,7 @@ async function runDemoPrintTest() {
   addLog(`SAVED real demo output: ${savedPath}`, 'ok');
 
   // Open the real printed proof sheet so user immediately sees it really printed!
-  shell.openPath(savedPath);
+  openOutputSafely(savedPath);
 
   setTimeout(() => {
     if (currentPrintState.orderNo === demoNo) {
@@ -255,16 +268,40 @@ async function runDemoPrintTest() {
   }, 6000);
 }
 
-async function pollAndProcessJobs() {
-  if (!config?.token || config.paused || !config.autoPrintEnabled) return;
+function openOutputSafely(filePath) {
+  shell.openPath(filePath).then((errStr) => {
+    if (errStr) {
+      shell.openExternal(`file:///${filePath.replace(/\\/g, '/')}`).catch(() => {});
+    }
+  });
+}
+
+async function pollAndProcessJobs(manualCheck = false) {
+  if (!config?.token) {
+    if (manualCheck) addLog('Not paired yet — enter URL + 6-digit code first.', 'warn');
+    return;
+  }
+  if (config.paused) {
+    if (manualCheck) addLog('Queue is PAUSED — click Resume first.', 'warn');
+    return;
+  }
+  if (config.autoPrintEnabled === false && !manualCheck) return;
 
   try {
     const res = await fetch(`${config.serverUrl}/api/agent/jobs`, {
       headers: { Authorization: `Bearer ${config.token}` },
+      cache: 'no-store',
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (manualCheck) addLog(`Queue check failed: HTTP ${res.status}`, 'error');
+      return;
+    }
     const data = await res.json();
     const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    if (manualCheck) {
+      addLog(`Queue checked: ${jobs.length} job(s) waiting.`, jobs.length ? 'ok' : 'info');
+      if (jobs.length > 0) completedOrderIds.clear();
+    }
 
     for (const job of jobs) {
       if (activeJobsInFlight.has(job.id) || completedOrderIds.has(job.id)) continue;
@@ -361,7 +398,7 @@ async function processSingleOrder(job) {
         files: filesToProcess,
       });
       addLog(`Saved order proof sheet: ${savedPath}`, 'ok');
-      shell.openPath(savedPath);
+      openOutputSafely(savedPath);
     }
 
     await fetch(`${config.serverUrl}/api/orders/${job.id}`, {
@@ -395,7 +432,7 @@ function createWindow() {
     width: 580,
     height: 800,
     resizable: true,
-    title: 'PrintPay Agent v1.0.4',
+    title: 'PrintPay Agent v1.0.5',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -428,8 +465,9 @@ app.whenReady().then(async () => {
   createWindow();
 
   heartbeatTimer = setInterval(sendHeartbeat, 12_000);
-  pollTimer = setInterval(pollAndProcessJobs, 3_000);
+  pollTimer = setInterval(() => pollAndProcessJobs(false), 2_500);
   sendHeartbeat();
+  pollAndProcessJobs(false);
 });
 
 app.on('before-quit', () => {
@@ -465,6 +503,7 @@ ipcMain.handle('agent:pair', async (_evt, { serverUrl, code, deviceName }) => {
   await sendHeartbeat();
   addLog(`Paired with ${config.shopName}!`, 'ok');
   notifyState();
+  pollAndProcessJobs(true);
   return { ok: true, shopName: config.shopName };
 });
 
@@ -503,7 +542,7 @@ ipcMain.handle('agent:refreshPrinters', async () => {
 
 ipcMain.handle('agent:pollNow', async () => {
   addLog('Checking print queue manually…');
-  await pollAndProcessJobs();
+  await pollAndProcessJobs(true);
   return { ok: true };
 });
 

@@ -46,6 +46,20 @@ function renderPrintState(st) {
       : st.status === 'printed'
       ? '✓ SHEET SAVED & READY'
       : '3D PRINT ENGINE READY';
+  const pill = el('stageStepPill');
+  if (pill) {
+    const p = Number(st.progress || 0);
+    pill.textContent =
+      st.status === 'printed'
+        ? 'DONE'
+        : st.status !== 'printing'
+        ? 'IDLE'
+        : p < 30
+        ? 'SPOOLING'
+        : p < 65
+        ? 'LASER PASS'
+        : 'FEED OUT';
+  }
 
   if (prevPrintStatus === 'printing' && st.status === 'printed') {
     playDoneChime();

@@ -239,6 +239,21 @@ body {
 .progress-track { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.16); overflow: hidden; margin-top: 9px; }
 .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg,#fb923c,#22d3ee,#34d399); transition: width 0.35s ease; }
 .stage-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 11px; color: #cbd5e1; gap: 6px; flex-wrap: wrap; }
+.cmyk-bars { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
+.ink { width: 18px; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; display: inline-block; }
+.ink i { display: block; height: 100%; width: 70%; border-radius: 99px; }
+.ink.c i { background: #22d3ee; }
+.ink.m i { background: #f472b6; }
+.ink.y i { background: #facc15; }
+.ink.k i { background: #e2e8f0; }
+.printer-stage.printing .ink i { animation: inkPulse 0.9s ease-in-out infinite alternate; }
+.printer-stage.printing .ink.m i { animation-delay: 0.15s; }
+.printer-stage.printing .ink.y i { animation-delay: 0.3s; }
+.printer-stage.printing .ink.k i { animation-delay: 0.45s; }
+@keyframes inkPulse { from { width: 28%; } to { width: 100%; } }
+.step-pill { margin-left: auto; font-family: monospace; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,0.12); color: #e2e8f0; }
+.printer-stage.printing .step-pill { background: rgba(34,211,238,0.22); color: #67e8f9; }
+.printer-stage.printed .step-pill { background: rgba(52,211,153,0.25); color: #6ee7b7; }
 .mini-actions { display: flex; gap: 6px; }
 
 .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 13px; margin-bottom: 11px; }
