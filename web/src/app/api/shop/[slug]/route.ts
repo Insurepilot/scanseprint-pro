@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
 export async function GET(
   _req: Request,
@@ -16,7 +18,12 @@ export async function GET(
     return NextResponse.json({ error: 'Shop database not configured' }, { status: 503 });
   }
 
-  const sb = createClient(url, key, { auth: { persistSession: false } });
+  const sb = createClient(url, key, {
+    auth: { persistSession: false },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }),
+    },
+  });
   const { data, error } = await sb
     .from('shops')
     .select(
