@@ -46,6 +46,7 @@ import {
 import { countPdfPagesClient, arrangeIdCardOnA4 } from '@/lib/pdf-utils';
 import { cleanDocumentImage, DocCleanMode } from '@/lib/ai-doc-clean';
 import LivePrinter3D from '@/components/LivePrinter3D';
+import A4CanvasStudio from '@/components/A4CanvasStudio';
 import { playPrinterStartSound, playPrintDoneSound } from '@/components/SoundAlert';
 import { useLang } from '@/components/LangContext';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/StatusBadge';
@@ -751,63 +752,36 @@ export default function CustomerUploadPage() {
             </div>
           </div>
 
-          {/* Smart AI ID Card Front + Back Panel */}
+          {/* Real-Time Interactive A4 Sheet Studio (Drag, Resize, Crop, Multi-Photo, Camera) */}
           {idModeOpen && (
-            <div className="rounded-3xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 via-white to-orange-50/40 p-5 shadow-md">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-slate-900">
-                    <Sparkles className="h-4 w-4 text-blue-600" />
-                    Smart AI ID Card Arranger (Aadhaar / PAN / Voter ID)
-                  </h3>
-                  <p className="text-[11px] text-slate-600">
-                    Auto-crops card edges, removes shadows, sharpens text, and combines BOTH sides on 1 single A4 sheet!
-                  </p>
-                </div>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                  100% Free Browser AI
-                </span>
-              </div>
-
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="cursor-pointer rounded-2xl border-2 border-dashed border-blue-300 bg-white p-4 text-center hover:border-blue-500">
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => setIdFront(e.target.files?.[0] || null)} />
-                  <p className="text-xs font-bold text-slate-800">{idFront ? `✓ Front: ${idFront.name}` : '1. Upload Front Photo *'}</p>
-                  {idFrontPreview && <img src={idFrontPreview} alt="Front preview" className="mx-auto mt-2 max-h-20 rounded border" />}
-                </label>
-                <label className="cursor-pointer rounded-2xl border-2 border-dashed border-orange-300 bg-white p-4 text-center hover:border-orange-500">
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => setIdBack(e.target.files?.[0] || null)} />
-                  <p className="text-xs font-bold text-slate-800">{idBack ? `✓ Back: ${idBack.name}` : '2. Upload Back Photo'}</p>
-                  {idBackPreview && <img src={idBackPreview} alt="Back preview" className="mx-auto mt-2 max-h-20 rounded border" />}
-                </label>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-                <select value={idCleanMode} onChange={(e) => setIdCleanMode(e.target.value as DocCleanMode)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold">
-                  <option value="color-clean">✨ AI Clean Color (Best)</option>
-                  <option value="bw-xerox">🖤 AI Crisp Xerox B&W</option>
-                  <option value="original">Original Photo</option>
-                </select>
-                <select value={idCopiesOnPage} onChange={(e) => setIdCopiesOnPage(Number(e.target.value))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold">
-                  <option value={1}>1 Set on A4</option>
-                  <option value={2}>2 Sets on A4</option>
-                  <option value={3}>3 Sets on A4</option>
-                </select>
-                <label className="flex items-center gap-1.5 font-semibold text-slate-700">
-                  <input type="checkbox" checked={idAutoCrop} onChange={(e) => setIdAutoCrop(e.target.checked)} />
-                  Auto-Crop Card
-                </label>
-                <button
-                  type="button"
-                  disabled={!idFront || idProcessing}
-                  onClick={handleBuildSmartIdCard}
-                  className="btn-shimmer ml-auto inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-bold text-white disabled:opacity-50"
-                >
-                  {idProcessing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  {idProcessing ? 'AI Cleaning…' : 'Auto-Clean & Add 1 A4 Page'}
-                </button>
-              </div>
-            </div>
+            <A4CanvasStudio
+              mode="order"
+              onClose={() => setIdModeOpen(false)}
+              onExportPdf={(combinedPdf, meta) => {
+                setItems((prev) => [
+                  ...prev,
+                  {
+                    localId: `id_${Date.now()}`,
+                    file: combinedPdf,
+                    meta: {
+                      originalName: combinedPdf.name,
+                      mimeType: 'application/pdf',
+                      sizeBytes: combinedPdf.size,
+                      totalPages: 1,
+                      copies: 1,
+                      colorMode: meta.hasColor ? 'color' : 'bw',
+                      duplex: false,
+                      paperSize: 'A4',
+                      pageRange: 'all',
+                      orientation: 'portrait',
+                      nUp: 1,
+                      fitToPage: true,
+                    },
+                  },
+                ]);
+                setIdModeOpen(false);
+              }}
+            />
           )}
 
           {items.map((item, idx) => {

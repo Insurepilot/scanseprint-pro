@@ -27,6 +27,7 @@ import {
 import { cleanDocumentImage, DocCleanMode } from '@/lib/ai-doc-clean';
 import { buildUpiUri, formatBytes } from '@/lib/pricing';
 import { useLang } from '@/components/LangContext';
+import A4CanvasStudio from '@/components/A4CanvasStudio';
 
 type ToolId =
   | 'id-card'
@@ -325,72 +326,7 @@ export default function FreeToolsPage() {
       {/* Active Tool Panel */}
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         {active === 'id-card' && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">
-              ID Card Both-Sides A4 Arranger (Aadhaar / PAN / Voter ID)
-            </h2>
-            <p className="text-sm text-slate-600">
-              Places front & back neatly side-by-side at real card proportions with dashed cut borders ready to print!
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 p-5 text-center hover:border-brand-500">
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => setIdFront(e.target.files?.[0] || null)} />
-                <p className="text-sm font-bold text-slate-800">{idFront ? idFront.name : 'Upload Front Side Photo'}</p>
-              </label>
-              <label className="cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 p-5 text-center hover:border-brand-500">
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => setIdBack(e.target.files?.[0] || null)} />
-                <p className="text-sm font-bold text-slate-800">{idBack ? idBack.name : 'Upload Back Side (Optional)'}</p>
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <select value={idCleanMode} onChange={(e) => setIdCleanMode(e.target.value as DocCleanMode)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">
-                <option value="color-clean">✨ AI Auto-Clean Color (Shadow Remove + Sharp Text)</option>
-                <option value="bw-xerox">🖤 AI Crisp Xerox B&W</option>
-                <option value="original">Original Photo</option>
-              </select>
-              <label className="text-xs font-semibold text-slate-700">
-                Copies per A4 page:
-                <select value={idCopies} onChange={(e) => setIdCopies(Number(e.target.value))} className="ml-2 rounded-lg border border-slate-200 px-2 py-1">
-                  <option value={1}>1 Set</option>
-                  <option value={2}>2 Sets</option>
-                  <option value={3}>3 Sets</option>
-                </select>
-              </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                <input type="checkbox" checked={idAutoCrop} onChange={(e) => setIdAutoCrop(e.target.checked)} />
-                AI Auto-Crop
-              </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                <input type="checkbox" checked={idBorder} onChange={(e) => setIdBorder(e.target.checked)} />
-                Dashed cut border
-              </label>
-            </div>
-            {(idFrontPreview || idBackPreview || idPreviewBusy) && (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-                <p className="mb-2 text-xs font-bold text-emerald-900">
-                  {idPreviewBusy ? 'Updating live AI preview…' : 'Live AI Cleaned Preview (Front + Back on A4):'}
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {idFrontPreview && (
-                    <div className="rounded-xl border border-emerald-200 bg-white p-2 text-center shadow-sm">
-                      <img src={idFrontPreview} alt="Cleaned Front" className="max-h-36 rounded" />
-                      <p className="mt-1 text-[10px] font-bold text-slate-600">FRONT</p>
-                    </div>
-                  )}
-                  {idBackPreview && (
-                    <div className="rounded-xl border border-emerald-200 bg-white p-2 text-center shadow-sm">
-                      <img src={idBackPreview} alt="Cleaned Back" className="max-h-36 rounded" />
-                      <p className="mt-1 text-[10px] font-bold text-slate-600">BACK</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-            <button onClick={runIdCard} disabled={!idFront || busy} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
-              {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              Generate Print-Ready A4 PDF
-            </button>
-          </div>
+          <A4CanvasStudio mode="download" />
         )}
 
         {active === 'photo-kb' && (
