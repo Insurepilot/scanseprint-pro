@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ScanSePrint Pro Agent</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div>
+        <h1>ScanSePrint Pro <span class="badge">AGENT</span></h1>
+        <p id="statusSubtitle" class="sub">Checking pairing status…</p>
+      </div>
+      <div id="statusDot" class="dot offline"></div>
+    </header>
+
+    <!-- Pairing View -->
+    <section id="pairSection" class="card hidden">
+      <h2>Link Your Shop PC</h2>
+      <p class="hint">Generate a 6-digit pairing code in your Shop Dashboard → Print Agent tab.</p>
+      <label>Dashboard Server URL</label>
+      <input id="serverUrl" value="http://localhost:3000" />
+      <label>PC Name</label>
+      <input id="deviceName" value="Counter Windows PC" />
+      <label>6-Digit Pairing Code</label>
+      <input id="pairCode" maxlength="6" placeholder="123456" class="code-input" />
+      <button id="pairBtn" class="btn primary">Pair This PC</button>
+      <p id="pairError" class="err"></p>
+    </section>
+
+    <!-- Paired View -->
+    <section id="connectedSection" class="hidden">
+      <div class="card">
+        <div class="row between">
+          <div>
+            <strong id="shopTitle">Shop Name</strong>
+            <p class="hint" id="serverHint"></p>
+          </div>
+          <button id="pauseBtn" class="btn secondary">Pause</button>
+        </div>
+        <div class="row gap">
+          <button id="pollBtn" class="btn primary sm">Check Queue Now</button>
+          <button id="refreshPrintersBtn" class="btn secondary sm">Refresh Printers</button>
+          <button id="unpairBtn" class="btn danger sm">Unpair</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Multi-Printer Routing</h2>
+        <label>Black & White (Laser)</label>
+        <select id="mapBw"></select>
+        <label>Full Color (Ink-Tank)</label>
+        <select id="mapColor"></select>
+        <label>A3 Large Format</label>
+        <select id="mapA3"></select>
+        <label class="checkbox">
+          <input type="checkbox" id="autoPrintCheck" />
+          Enable Automatic Silent Printing
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="startupCheck" />
+          Start automatically with Windows
+        </label>
+        <button id="saveMapBtn" class="btn primary">Save Printer Mapping</button>
+      </div>
+    </section>
+
+    <!-- Activity Log -->
+    <section class="card">
+      <h2>Live Print Activity</h2>
+      <div id="logBox" class="log-box"></div>
+    </section>
+
+    <script src="app.js"></script>
+  </body>
+</html>

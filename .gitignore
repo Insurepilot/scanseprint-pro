@@ -1,0 +1,26 @@
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Local runtime encrypted DB & vault
+web/data/
+data/
+
+# Large Windows installer binary (upload to GitHub Releases instead of git!)
+web/public/downloads/*.exe
+*.exe
+*.blockmap
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

@@ -1,0 +1,12 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('agentApi', {
+  getState: () => ipcRenderer.invoke('agent:getState'),
+  pair: (payload) => ipcRenderer.invoke('agent:pair', payload),
+  unpair: () => ipcRenderer.invoke('agent:unpair'),
+  saveSettings: (patch) => ipcRenderer.invoke('agent:saveSettings', patch),
+  refreshPrinters: () => ipcRenderer.invoke('agent:refreshPrinters'),
+  pollNow: () => ipcRenderer.invoke('agent:pollNow'),
+  onState: (cb) => ipcRenderer.on('agent:state', (_e, data) => cb(data)),
+  onLog: (cb) => ipcRenderer.on('agent:log', (_e, logs) => cb(logs)),
+});
