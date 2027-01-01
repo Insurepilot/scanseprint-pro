@@ -24,6 +24,7 @@ import {
   resizeImageToExactKb,
   splitPdf,
 } from '@/lib/pdf-utils';
+import { cleanDocumentImage, DocCleanMode } from '@/lib/ai-doc-clean';
 import { buildUpiUri, formatBytes } from '@/lib/pricing';
 import { useLang } from '@/components/LangContext';
 
@@ -47,6 +48,10 @@ export default function FreeToolsPage() {
   const [idBack, setIdBack] = useState<File | null>(null);
   const [idCopies, setIdCopies] = useState(1);
   const [idBorder, setIdBorder] = useState(true);
+  const [idCleanMode, setIdCleanMode] = useState<DocCleanMode>('color-clean');
+  const [idAutoCrop, setIdAutoCrop] = useState(true);
+  const [idFrontPreview, setIdFrontPreview] = useState('');
+  const [idBackPreview, setIdBackPreview] = useState('');
 
   // Photo / Signature Exact KB Resizer
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -105,14 +110,35 @@ export default function FreeToolsPage() {
     setBusy(true);
     setResultMsg('');
     try {
+      const cleanedFront = await cleanDocumentImage(idFront, {
+        mode: idCleanMode,
+        autoCrop: idAutoCrop,
+        sharpen: true,
+      });
+      setIdFrontPreview(cleanedFront.dataUrl);
+      const frontFile = new File([cleanedFront.blob], 'front-clean.jpg', { type: 'image/jpeg' });
+
+      let backFile: File | null = null;
+      if (idBack) {
+        const cleanedBack = await cleanDocumentImage(idBack, {
+          mode: idCleanMode,
+          autoCrop: idAutoCrop,
+          sharpen: true,
+        });
+        setIdBackPreview(cleanedBack.dataUrl);
+        backFile = new File([cleanedBack.blob], 'back-clean.jpg', { type: 'image/jpeg' });
+      }
+
       const pdfBytes = await arrangeIdCardOnA4({
-        front: idFront,
-        back: idBack,
+        front: frontFile,
+        back: backFile,
         copies: idCopies,
         drawBorder: idBorder,
       });
-      downloadBytes(pdfBytes, 'id-card-a4-ready.pdf');
-      setResultMsg(`Ready! Downloaded A4 PDF (${formatBytes(pdfBytes.byteLength)}).`);
+      downloadBytes(pdfBytes, 'id-card-a4-ai-clean.pdf');
+      setResultMsg(
+        `AI Cleaned (${idCleanMode}) & downloaded A4 PDF (${formatBytes(pdfBytes.byteLength)})${cleanedFront.cropped ? ' · Auto-cropped!' : ''}`
+      );
     } catch (e) {
       setResultMsg(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -281,6 +307,11 @@ export default function FreeToolsPage() {
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-4">
+              <select value={idCleanMode} onChange={(e) => setIdCleanMode(e.target.value as DocCleanMode)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">
+                <option value="color-clean">✨ AI Auto-Clean Color (Shadow Remove + Sharp Text)</option>
+                <option value="bw-xerox">🖤 AI Crisp Xerox B&W</option>
+                <option value="original">Original Photo</option>
+              </select>
               <label className="text-xs font-semibold text-slate-700">
                 Copies per A4 page:
                 <select value={idCopies} onChange={(e) => setIdCopies(Number(e.target.value))} className="ml-2 rounded-lg border border-slate-200 px-2 py-1">
@@ -290,10 +321,20 @@ export default function FreeToolsPage() {
                 </select>
               </label>
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input type="checkbox" checked={idAutoCrop} onChange={(e) => setIdAutoCrop(e.target.checked)} />
+                AI Auto-Crop
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                 <input type="checkbox" checked={idBorder} onChange={(e) => setIdBorder(e.target.checked)} />
-                Draw dashed cutting border
+                Dashed cut border
               </label>
             </div>
+            {(idFrontPreview || idBackPreview) && (
+              <div className="flex flex-wrap gap-3 rounded-xl bg-emerald-50/70 p-3">
+                {idFrontPreview && <img src={idFrontPreview} alt="Cleaned Front" className="max-h-28 rounded border border-emerald-200 bg-white p-1" />}
+                {idBackPreview && <img src={idBackPreview} alt="Cleaned Back" className="max-h-28 rounded border border-emerald-200 bg-white p-1" />}
+              </div>
+            )}
             <button onClick={runIdCard} disabled={!idFront || busy} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
               {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               Generate Print-Ready A4 PDF

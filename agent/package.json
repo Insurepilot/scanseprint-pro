@@ -1,6 +1,6 @@
 {
   "name": "scanseprint-pro-agent",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Free Windows Auto-Print Desktop Agent for ScanSePrint Pro (Electron + SumatraPDF CLI)",
   "main": "main.js",
   "scripts": {

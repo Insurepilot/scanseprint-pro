@@ -39,7 +39,9 @@ import {
   formatBytes,
   formatINR,
 } from '@/lib/pricing';
-import { countPdfPagesClient } from '@/lib/pdf-utils';
+import { countPdfPagesClient, arrangeIdCardOnA4 } from '@/lib/pdf-utils';
+import { cleanDocumentImage, DocCleanMode } from '@/lib/ai-doc-clean';
+import LivePrinter3D from '@/components/LivePrinter3D';
 import { useLang } from '@/components/LangContext';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/StatusBadge';
 import {
@@ -80,6 +82,17 @@ export default function CustomerUploadPage() {
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [trackQuery, setTrackQuery] = useState('');
   const [copiedOrderNo, setCopiedOrderNo] = useState(false);
+
+  // Smart AI ID Card Front+Back A4 Maker
+  const [idModeOpen, setIdModeOpen] = useState(false);
+  const [idFront, setIdFront] = useState<File | null>(null);
+  const [idBack, setIdBack] = useState<File | null>(null);
+  const [idCleanMode, setIdCleanMode] = useState<DocCleanMode>('color-clean');
+  const [idAutoCrop, setIdAutoCrop] = useState(true);
+  const [idCopiesOnPage, setIdCopiesOnPage] = useState(1);
+  const [idFrontPreview, setIdFrontPreview] = useState('');
+  const [idBackPreview, setIdBackPreview] = useState('');
+  const [idProcessing, setIdProcessing] = useState(false);
 
   // Load real shop directly from Supabase
   useEffect(() => {
@@ -245,6 +258,81 @@ export default function CustomerUploadPage() {
 
   function removeItem(localId: string) {
     setItems((prev) => prev.filter((it) => it.localId !== localId));
+  }
+
+  async function handleBuildSmartIdCard() {
+    if (!idFront) {
+      setError('Please select at least the Front side photo of your ID card.');
+      return;
+    }
+    setIdProcessing(true);
+    setError('');
+    try {
+      const cleanedFront = await cleanDocumentImage(idFront, {
+        mode: idCleanMode,
+        autoCrop: idAutoCrop,
+        sharpen: true,
+      });
+      setIdFrontPreview(cleanedFront.dataUrl);
+      const frontFile = new File([cleanedFront.blob], 'id-front-clean.jpg', {
+        type: 'image/jpeg',
+      });
+
+      let backFile: File | null = null;
+      if (idBack) {
+        const cleanedBack = await cleanDocumentImage(idBack, {
+          mode: idCleanMode,
+          autoCrop: idAutoCrop,
+          sharpen: true,
+        });
+        setIdBackPreview(cleanedBack.dataUrl);
+        backFile = new File([cleanedBack.blob], 'id-back-clean.jpg', {
+          type: 'image/jpeg',
+        });
+      }
+
+      const pdfBytes = await arrangeIdCardOnA4({
+        front: frontFile,
+        back: backFile,
+        copies: idCopiesOnPage,
+        drawBorder: true,
+        scalePercent: 118,
+      });
+      const copyBuf = pdfBytes.buffer.slice(
+        pdfBytes.byteOffset,
+        pdfBytes.byteOffset + pdfBytes.byteLength
+      ) as ArrayBuffer;
+      const combinedPdf = new File([copyBuf], 'ID-Card-A4-BothSides-AI-Clean.pdf', {
+        type: 'application/pdf',
+      });
+
+      setItems((prev) => [
+        ...prev,
+        {
+          localId: `id_${Date.now()}`,
+          file: combinedPdf,
+          meta: {
+            originalName: combinedPdf.name,
+            mimeType: 'application/pdf',
+            sizeBytes: combinedPdf.size,
+            totalPages: 1,
+            copies: 1,
+            colorMode: idCleanMode === 'bw-xerox' ? 'bw' : 'color',
+            duplex: false,
+            paperSize: 'A4',
+            pageRange: 'all',
+            orientation: 'portrait',
+            nUp: 1,
+            fitToPage: true,
+          },
+        },
+      ]);
+      setIdModeOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ID card processing failed');
+    } finally {
+      setIdProcessing(false);
+    }
   }
 
   async function handleSubmitOrder(e: React.FormEvent) {
@@ -451,7 +539,21 @@ export default function CustomerUploadPage() {
             </div>
           </div>
 
-          <div className="my-6 grid grid-cols-4 gap-2">
+          <div className="my-5">
+            {(activeOrder.status === 'printing' || activeOrder.status === 'printed') && (
+              <div className="mb-4">
+                <LivePrinter3D
+                  orderNo={activeOrder.orderNo}
+                  label={
+                    activeOrder.status === 'printing'
+                      ? 'Your pages are printing right now on the shop printer!'
+                      : 'Printed & ready! Show Pickup PIN at the counter.'
+                  }
+                  status={activeOrder.status === 'printing' ? 'printing' : 'printed'}
+                />
+              </div>
+            )}
+            <div className="grid grid-cols-4 gap-2">
             {steps.map((s, idx) => {
               const done = idx <= currentIdx;
               return (
@@ -465,6 +567,7 @@ export default function CustomerUploadPage() {
                 </div>
               );
             })}
+          </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-4">
@@ -567,8 +670,75 @@ export default function CustomerUploadPage() {
               <button type="button" onClick={() => cameraInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800">
                 <Camera className="h-4 w-4 text-orange-600" /> Take Photo
               </button>
+              <button
+                type="button"
+                onClick={() => setIdModeOpen((v) => !v)}
+                className="inline-flex items-center gap-2 rounded-xl border border-blue-300 bg-blue-50 px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-100"
+              >
+                <Sparkles className="h-4 w-4" />
+                ID Card Front+Back → 1 A4
+              </button>
             </div>
           </div>
+
+          {/* Smart AI ID Card Front + Back Panel */}
+          {idModeOpen && (
+            <div className="rounded-3xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 via-white to-orange-50/40 p-5 shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+                    <Sparkles className="h-4 w-4 text-blue-600" />
+                    Smart AI ID Card Arranger (Aadhaar / PAN / Voter ID)
+                  </h3>
+                  <p className="text-[11px] text-slate-600">
+                    Auto-crops card edges, removes shadows, sharpens text, and combines BOTH sides on 1 single A4 sheet!
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                  100% Free Browser AI
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="cursor-pointer rounded-2xl border-2 border-dashed border-blue-300 bg-white p-4 text-center hover:border-blue-500">
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => setIdFront(e.target.files?.[0] || null)} />
+                  <p className="text-xs font-bold text-slate-800">{idFront ? `✓ Front: ${idFront.name}` : '1. Upload Front Photo *'}</p>
+                  {idFrontPreview && <img src={idFrontPreview} alt="Front preview" className="mx-auto mt-2 max-h-20 rounded border" />}
+                </label>
+                <label className="cursor-pointer rounded-2xl border-2 border-dashed border-orange-300 bg-white p-4 text-center hover:border-orange-500">
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => setIdBack(e.target.files?.[0] || null)} />
+                  <p className="text-xs font-bold text-slate-800">{idBack ? `✓ Back: ${idBack.name}` : '2. Upload Back Photo'}</p>
+                  {idBackPreview && <img src={idBackPreview} alt="Back preview" className="mx-auto mt-2 max-h-20 rounded border" />}
+                </label>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                <select value={idCleanMode} onChange={(e) => setIdCleanMode(e.target.value as DocCleanMode)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold">
+                  <option value="color-clean">✨ AI Clean Color (Best)</option>
+                  <option value="bw-xerox">🖤 AI Crisp Xerox B&W</option>
+                  <option value="original">Original Photo</option>
+                </select>
+                <select value={idCopiesOnPage} onChange={(e) => setIdCopiesOnPage(Number(e.target.value))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold">
+                  <option value={1}>1 Set on A4</option>
+                  <option value={2}>2 Sets on A4</option>
+                  <option value={3}>3 Sets on A4</option>
+                </select>
+                <label className="flex items-center gap-1.5 font-semibold text-slate-700">
+                  <input type="checkbox" checked={idAutoCrop} onChange={(e) => setIdAutoCrop(e.target.checked)} />
+                  Auto-Crop Card
+                </label>
+                <button
+                  type="button"
+                  disabled={!idFront || idProcessing}
+                  onClick={handleBuildSmartIdCard}
+                  className="btn-shimmer ml-auto inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-bold text-white disabled:opacity-50"
+                >
+                  {idProcessing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {idProcessing ? 'AI Cleaning…' : 'Auto-Clean & Add 1 A4 Page'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {items.map((item, idx) => {
             const calc = totals.breakdown[idx];

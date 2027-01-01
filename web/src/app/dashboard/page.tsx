@@ -35,6 +35,7 @@ import { OrderStatusBadge, PaymentStatusBadge } from '@/components/StatusBadge';
 import { playNewOrderChime } from '@/components/SoundAlert';
 import { useLang } from '@/components/LangContext';
 import { useAuth } from '@/components/AuthContext';
+import LivePrinter3D from '@/components/LivePrinter3D';
 import {
   getSupabaseBrowser,
   rowToOrder,
@@ -864,6 +865,17 @@ export default function DashboardPage() {
                     </div>
                     <p className="text-xl font-black text-slate-900">{formatINR(order.totalAmount)}</p>
                   </div>
+
+                  {order.status === 'printing' && (
+                    <div className="mt-3">
+                      <LivePrinter3D
+                        orderNo={order.orderNo}
+                        label={`Sending ${order.files.length} file(s) to connected Windows Agent…`}
+                        status="printing"
+                        compact
+                      />
+                    </div>
+                  )}
 
                   <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
                     {order.files.map((f) => (

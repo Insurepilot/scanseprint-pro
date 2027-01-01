@@ -3,36 +3,49 @@ const el = (id) => document.getElementById(id);
 function renderLogs(logs) {
   const box = el('logBox');
   box.innerHTML = (logs || [])
-    .map(
-      (l) => `<div class="log-line ${l.level}">[${l.time}] ${l.message}</div>`
-    )
+    .map((l) => `<div class="log-line ${l.level}">[${l.time}] ${l.message}</div>`)
     .join('');
 }
 
+function renderPrintState(st) {
+  if (!st) return;
+  const stage = el('printerStage');
+  stage.className = `printer-stage ${st.status || 'idle'}`;
+  el('stageOrderTag').textContent = st.orderNo || 'STANDBY';
+  el('stageLabel').textContent = st.label || 'Ready';
+  el('stageProgress').style.width = `${st.progress || 0}%`;
+  el('printedCount').textContent = String(st.printedCount || 0);
+  el('stageKicker').textContent =
+    st.status === 'printing'
+      ? '⚡ PRINTING LIVE'
+      : st.status === 'printed'
+      ? '✓ PRINT COMPLETE'
+      : '3D VIRTUAL ENGINE READY';
+}
+
 function populateSelect(selectEl, printers, selectedValue) {
-  const opts = ['<option value="">System Default Printer</option>'].concat(
-    (printers || []).map(
-      (p) => `<option value="${p}" ${p === selectedValue ? 'selected' : ''}>${p}</option>`
-    )
+  const opts = (printers || []).map(
+    (p) => `<option value="${p}" ${p === selectedValue ? 'selected' : ''}>${p}</option>`
   );
   selectEl.innerHTML = opts.join('');
 }
 
 function renderState(state) {
-  const { config, printers, logs, paired } = state;
+  const { config, printers, logs, paired, printState } = state;
   renderLogs(logs);
+  if (printState) renderPrintState(printState);
 
   const dot = el('statusDot');
   if (!paired) {
     dot.className = 'dot offline';
-    el('statusSubtitle').textContent = 'Not paired yet';
+    el('statusSubtitle').textContent = 'Not paired yet (Demo Print still works!)';
     el('pairSection').classList.remove('hidden');
     el('connectedSection').classList.add('hidden');
     el('serverUrl').value = config.serverUrl || 'https://scanseprint-pro.vercel.app';
     el('deviceName').value = config.deviceName || 'Counter PC';
   } else {
     dot.className = config.paused ? 'dot paused' : 'dot online';
-    el('statusSubtitle').textContent = config.paused ? 'Paused' : 'Listening for orders…';
+    el('statusSubtitle').textContent = config.paused ? 'Paused' : 'Live sync every 3s';
     el('pairSection').classList.add('hidden');
     el('connectedSection').classList.remove('hidden');
     el('shopTitle').textContent = config.shopName || 'Connected Shop';
@@ -49,8 +62,11 @@ function renderState(state) {
 
 window.agentApi.onState(renderState);
 window.agentApi.onLog(renderLogs);
+window.agentApi.onPrintState(renderPrintState);
 
 window.agentApi.getState().then(renderState);
+
+el('demoPrintBtn').addEventListener('click', () => window.agentApi.demoPrint());
 
 el('pairBtn').addEventListener('click', async () => {
   el('pairError').textContent = '';

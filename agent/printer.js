@@ -2,14 +2,16 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+const DEMO_PRINTER_NAME = 'Demo Virtual Printer (Test Mode)';
+
 /**
- * Lists installed Windows printers via PowerShell Get-Printer.
- * Returns empty array safely on non-Windows dev machines.
+ * Lists installed Windows printers via PowerShell Get-Printer,
+ * ALWAYS including "Demo Virtual Printer (Test Mode)" for testing without hardware.
  */
 function listWindowsPrinters() {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') {
-      return resolve(['Microsoft Print to PDF', 'Demo B&W Laser (Sim)', 'Demo Color InkTank (Sim)']);
+      return resolve([DEMO_PRINTER_NAME, 'Microsoft Print to PDF']);
     }
 
     execFile(
@@ -21,31 +23,34 @@ function listWindowsPrinters() {
       ],
       { timeout: 8000 },
       (err, stdout) => {
-        if (err || !stdout) return resolve([]);
-        const names = stdout
-          .split(/\r?\n/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        resolve(names);
+        const physical = err || !stdout
+          ? []
+          : stdout
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+        // Put Demo Virtual Printer right at the top for easy testing
+        resolve([DEMO_PRINTER_NAME, ...physical.filter((p) => p !== DEMO_PRINTER_NAME)]);
       }
     );
   });
 }
 
+function isDemoPrinter(printerName) {
+  return !printerName || printerName === DEMO_PRINTER_NAME;
+}
+
 /**
- * Resolves which physical printer should handle a file job.
+ * Resolves which printer should handle a file job.
  */
 function resolvePrinterName(fileJob, printerMap, fallbackList) {
   if (fileJob.paperSize === 'A3' && printerMap?.a3) return printerMap.a3;
   if (fileJob.paperSize === 'Legal' && printerMap?.legal) return printerMap.legal;
   if (fileJob.colorMode === 'color' && printerMap?.color) return printerMap.color;
   if (printerMap?.bw) return printerMap.bw;
-  return fallbackList[0] || '';
+  return fallbackList[0] || DEMO_PRINTER_NAME;
 }
 
-/**
- * Builds SumatraPDF print-settings string from order file options.
- */
 function buildSumatraSettings(fileJob) {
   const parts = [];
   if (fileJob.copies && fileJob.copies > 1) parts.push(`${fileJob.copies}x`);
@@ -65,9 +70,6 @@ function buildSumatraSettings(fileJob) {
   return parts.join(',');
 }
 
-/**
- * Finds local bundled SumatraPDF.exe if supplied inside ./bin or resources/bin.
- */
 function findSumatraBinary() {
   const candidates = [
     path.join(__dirname, 'bin', 'SumatraPDF.exe'),
@@ -76,18 +78,15 @@ function findSumatraBinary() {
   return candidates.find((p) => p && fs.existsSync(p)) || null;
 }
 
-/**
- * Prints a local PDF/image silently without any popup dialog.
- * Priority:
- *  1) Bundled SumatraPDF.exe CLI (fastest, most control over duplex/color/range)
- *  2) pdf-to-printer npm fallback (bundles its own SumatraPDF on Windows!)
- *  3) Simulation mode on non-Windows OS
- */
 async function printFileSilently({ filePath, printerName, fileJob }) {
-  if (process.platform !== 'win32') {
-    // Development simulation on macOS/Linux
-    await new Promise((r) => setTimeout(r, 600));
-    return { simulated: true, printer: printerName || 'Simulated Printer' };
+  // Always simulate cleanly on Demo Virtual Printer or non-Windows OS
+  if (isDemoPrinter(printerName) || process.platform !== 'win32') {
+    await new Promise((r) => setTimeout(r, 2600));
+    return {
+      simulated: true,
+      engine: 'Demo Virtual Printer',
+      printer: DEMO_PRINTER_NAME,
+    };
   }
 
   const settings = buildSumatraSettings(fileJob);
@@ -98,14 +97,11 @@ async function printFileSilently({ filePath, printerName, fileJob }) {
       const args = [
         '-silent',
         '-print-to',
-        printerName || '',
+        printerName,
         '-print-settings',
         settings,
         filePath,
       ];
-      if (!printerName) {
-        args.splice(1, 2, '-print-to-default');
-      }
       execFile(sumatraPath, args, { timeout: 60_000 }, (err) => {
         if (err) return reject(err);
         resolve();
@@ -114,7 +110,6 @@ async function printFileSilently({ filePath, printerName, fileJob }) {
     return { simulated: false, engine: 'SumatraPDF', printer: printerName, settings };
   }
 
-  // Fallback to pdf-to-printer package
   const pdfToPrinter = require('pdf-to-printer');
   const opts = {
     printer: printerName || undefined,
@@ -132,9 +127,6 @@ async function printFileSilently({ filePath, printerName, fileJob }) {
   return { simulated: false, engine: 'pdf-to-printer', printer: printerName, settings };
 }
 
-/**
- * Overwrites temp file header with zeros before unlinking for privacy.
- */
 function secureDeleteTempFile(filePath) {
   try {
     if (!fs.existsSync(filePath)) return;
@@ -149,6 +141,8 @@ function secureDeleteTempFile(filePath) {
 }
 
 module.exports = {
+  DEMO_PRINTER_NAME,
+  isDemoPrinter,
   listWindowsPrinters,
   resolvePrinterName,
   buildSumatraSettings,

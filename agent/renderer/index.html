@@ -3,24 +3,65 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ScanSePrint Pro Agent</title>
+    <title>ScanSePrint Pro Agent v1.0.2</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="header">
       <div>
-        <h1>ScanSePrint Pro <span class="badge">AGENT</span></h1>
+        <h1>ScanSePrint Pro <span class="badge">v1.0.2</span></h1>
         <p id="statusSubtitle" class="sub">Checking pairing status…</p>
       </div>
       <div id="statusDot" class="dot offline"></div>
     </header>
 
+    <!-- 3D Live Animated Printer Stage -->
+    <section id="printerStage" class="printer-stage idle">
+      <div class="stage-inner">
+        <div class="iso-printer">
+          <div class="paper-in"></div>
+          <div class="printer-body">
+            <div class="leds">
+              <span class="led green"></span>
+              <span class="led orange"></span>
+              <span id="stageOrderTag" class="order-tag">STANDBY</span>
+            </div>
+            <div class="slot">
+              <div class="carriage"></div>
+            </div>
+            <div class="exit-lip"></div>
+          </div>
+          <div class="paper-out-wrap">
+            <div class="paper-out">
+              <div class="pl head"></div>
+              <div class="pl"></div>
+              <div class="pl short"></div>
+              <div class="pl color-row"><i></i><b></b></div>
+              <div class="pl ok-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-info">
+          <div class="stage-kicker" id="stageKicker">3D VIRTUAL ENGINE READY</div>
+          <div class="stage-label" id="stageLabel">Ready — waiting for orders or click Test Demo Print</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="stageProgress" style="width: 0%"></div>
+          </div>
+          <div class="stage-meta">
+            <span>Printed this session: <strong id="printedCount">0</strong></span>
+            <button id="demoPrintBtn" class="btn demo sm">⚡ Test Demo Print</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Pairing View -->
     <section id="pairSection" class="card hidden">
       <h2>Link Your Shop PC</h2>
-      <p class="hint">Copy both the <strong>Server URL</strong> and <strong>6-digit code</strong> from Dashboard → Print Agent.</p>
+      <p class="hint">Copy both <strong>Server URL</strong> &amp; <strong>6-digit code</strong> from Dashboard → Print Agent.</p>
       <label>Dashboard Server URL</label>
-      <input id="serverUrl" value="https://scanseprint-pro.vercel.app" placeholder="https://scanseprint-pro.vercel.app" />
+      <input id="serverUrl" value="https://scanseprint-pro.vercel.app" />
       <label>PC Name</label>
       <input id="deviceName" value="Counter Windows PC" />
       <label>6-Digit Pairing Code</label>
@@ -47,8 +88,8 @@
       </div>
 
       <div class="card">
-        <h2>Multi-Printer Routing</h2>
-        <label>Black & White (Laser)</label>
+        <h2>Multi-Printer Routing (incl. Demo Printer)</h2>
+        <label>Black &amp; White (Laser)</label>
         <select id="mapBw"></select>
         <label>Full Color (Ink-Tank)</label>
         <select id="mapColor"></select>
