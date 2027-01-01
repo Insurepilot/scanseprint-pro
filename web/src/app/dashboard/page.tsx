@@ -28,6 +28,7 @@ import {
   Power,
   X,
   Store,
+  Zap,
 } from 'lucide-react';
 import { Order, OrderStatus, Shop } from '@/lib/types';
 import { formatBytes, formatINR } from '@/lib/pricing';
@@ -568,6 +569,7 @@ export default function DashboardPage() {
         upi_id: settingsDraft.upiId,
         open_hours: settingsDraft.openHours,
         auto_print_paid: settingsDraft.autoPrintPaid,
+        express_mode: Boolean(settingsDraft.expressMode),
         require_pickup_pin: settingsDraft.requirePickupPin,
         pricing: settingsDraft.pricing,
         stock: settingsDraft.stock,
@@ -594,6 +596,25 @@ export default function DashboardPage() {
       await refreshShop();
       showToast(next ? 'Shop is now OPEN for orders' : 'Shop is now CLOSED');
     }
+  }
+
+  async function toggleExpressMode() {
+    if (!supabase || !shop) return;
+    const next = !Boolean(shop.expressMode);
+    const { error } = await supabase
+      .from('shops')
+      .update({ express_mode: next, updated_at: new Date().toISOString() })
+      .eq('id', shop.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    await refreshShop();
+    showToast(
+      next
+        ? 'Express Mode ON — Orders auto-print as soon as customer confirms preview!'
+        : 'Express Mode OFF — Manual Start Printing mode active.'
+    );
   }
 
   async function purgeAllExpired() {
@@ -726,6 +747,12 @@ export default function DashboardPage() {
               <span className={`h-1.5 w-1.5 rounded-full ${realtimeOn ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               {realtimeOn ? 'Supabase Live ON' : 'Connecting…'}
             </span>
+            {shop.expressMode && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800">
+                <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
+                EXPRESS AUTO-PRINT ON
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
             Today: <strong className="text-slate-900">{formatINR(analytics.todayRevenue)}</strong> ·{' '}
@@ -737,6 +764,19 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={toggleExpressMode}
+            title="When ON, customer orders auto-print as soon as they confirm preview — no need to tap Start Printing!"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              shop.expressMode
+                ? 'border-amber-400 bg-amber-500 text-white shadow-sm hover:bg-amber-600'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Zap className={`h-3.5 w-3.5 ${shop.expressMode ? 'fill-white' : 'text-amber-500'}`} />
+            {shop.expressMode ? 'Express ON' : 'Express OFF'}
+          </button>
+
           <button
             onClick={() => setSoundOn((s) => !s)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
@@ -1201,6 +1241,22 @@ export default function DashboardPage() {
             <input value={settingsDraft.upiId} onChange={(e) => setSettingsDraft({ ...settingsDraft, upiId: e.target.value })} placeholder="UPI ID (0% fee)" className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm" />
             <input value={settingsDraft.phone} onChange={(e) => setSettingsDraft({ ...settingsDraft, phone: e.target.value })} placeholder="Phone / WhatsApp" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             <input value={settingsDraft.address} onChange={(e) => setSettingsDraft({ ...settingsDraft, address: e.target.value })} placeholder="Address" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={Boolean(settingsDraft.expressMode)}
+                onChange={(e) => setSettingsDraft({ ...settingsDraft, expressMode: e.target.checked })}
+              />
+              <span>
+                <strong className="flex items-center gap-1 font-bold text-amber-950">
+                  <Zap className="h-3.5 w-3.5 text-amber-600" /> Express Mode (Zero-Tap Auto-Print)
+                </strong>
+                <span className="mt-0.5 block text-xs text-amber-800">
+                  When enabled, you never need to tap &quot;Start Printing&quot;. The moment a customer confirms the pre-print preview, your Windows Agent starts printing automatically.
+                </span>
+              </span>
+            </label>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
               <input type="checkbox" checked={settingsDraft.requirePickupPin} onChange={(e) => setSettingsDraft({ ...settingsDraft, requirePickupPin: e.target.checked })} />
               Require 4-digit Pickup PIN before Collected

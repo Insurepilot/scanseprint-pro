@@ -27,7 +27,7 @@ export async function GET(
   const { data, error } = await sb
     .from('shops')
     .select(
-      'id, slug, name, tagline, phone, address, upi_id, is_open, open_hours, require_pickup_pin, max_files_per_order, max_file_size_mb, pricing'
+      'id, slug, name, tagline, phone, address, upi_id, is_open, open_hours, express_mode, require_pickup_pin, max_files_per_order, max_file_size_mb, pricing'
     )
     .eq('slug', slug)
     .maybeSingle();
@@ -46,6 +46,7 @@ export async function GET(
     upiId: data.upi_id,
     isOpen: data.is_open,
     openHours: data.open_hours,
+    expressMode: Boolean(data.express_mode),
     requirePickupPin: data.require_pickup_pin,
     maxFilesPerOrder: data.max_files_per_order,
     maxFileSizeMb: data.max_file_size_mb,

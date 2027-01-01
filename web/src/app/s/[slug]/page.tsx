@@ -22,6 +22,10 @@ import {
   Search,
   KeyRound,
   RefreshCw,
+  Eye,
+  X,
+  Zap,
+  ExternalLink,
 } from 'lucide-react';
 import {
   ColorMode,
@@ -83,6 +87,23 @@ export default function CustomerUploadPage() {
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [trackQuery, setTrackQuery] = useState('');
   const [copiedOrderNo, setCopiedOrderNo] = useState(false);
+
+  // Pre-Print Preview Modal before submitting order
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [focusPreviewId, setFocusPreviewId] = useState<string | null>(null);
+
+  // Maintain live object URLs for uploaded files so user can always preview before printing
+  useEffect(() => {
+    const map: Record<string, string> = {};
+    for (const it of items) {
+      map[it.localId] = URL.createObjectURL(it.file);
+    }
+    setPreviewUrls(map);
+    return () => {
+      Object.values(map).forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [items]);
 
   // Smart AI ID Card Front+Back A4 Maker
   const [idModeOpen, setIdModeOpen] = useState(false);
@@ -365,17 +386,25 @@ export default function CustomerUploadPage() {
     }
   }
 
-  async function handleSubmitOrder(e: React.FormEvent) {
+  async function handleOpenPreview(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase || !shop) return;
     if (items.length === 0) {
       setError(t('Please upload at least 1 file.', 'कृपया कम से कम 1 फाइल अपलोड करें।'));
       return;
     }
+    setError('');
+    setFocusPreviewId(null);
+    setPreviewOpen(true);
+  }
+
+  async function submitConfirmedOrder() {
+    if (!supabase || !shop || items.length === 0) return;
 
     setError('');
     setSubmitting(true);
     try {
+      const isExpress = Boolean(shop.expressMode);
       const orderNo = `SP-${Date.now().toString().slice(-6)}`;
       const pickupPin = String(Math.floor(1000 + Math.random() * 9000));
       const paymentStatus =
@@ -395,7 +424,7 @@ export default function CustomerUploadPage() {
           payment_method: paymentMethod,
           payment_status: paymentStatus,
           utr_number: utrNumber.trim(),
-          status: 'queued',
+          status: isExpress ? 'printing' : 'queued',
           raw_subtotal: totals.rawSubtotal,
           discount_percent: totals.discountPercent,
           discount_amount: totals.discountAmount,
@@ -466,6 +495,11 @@ export default function CustomerUploadPage() {
         .eq('id', orderRow.id)
         .maybeSingle();
 
+      if (isExpress) {
+        playPrinterStartSound();
+      }
+      setPreviewOpen(false);
+      setFocusPreviewId(null);
       setActiveOrder(fullOrder ? rowToOrder(fullOrder) : rowToOrder(orderRow));
       setItems([]);
       setNotes('');
@@ -629,11 +663,17 @@ export default function CustomerUploadPage() {
       <div className="mb-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-extrabold text-slate-900 sm:text-2xl">{shop.name}</h1>
               <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${shop.isOpen ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                 {shop.isOpen ? 'OPEN' : 'CLOSED'}
               </span>
+              {shop.expressMode && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800">
+                  <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
+                  EXPRESS AUTO-PRINT
+                </span>
+              )}
             </div>
             <p className="mt-1 text-sm text-slate-600">{shop.tagline}</p>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
@@ -674,7 +714,7 @@ export default function CustomerUploadPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmitOrder} className="grid gap-6 lg:grid-cols-3">
+      <form onSubmit={handleOpenPreview} className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <div
             onDragOver={(e) => e.preventDefault()}
@@ -787,8 +827,19 @@ export default function CustomerUploadPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-extrabold text-orange-700">{formatINR(calc?.subtotal || 0)}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="mr-1 text-sm font-extrabold text-orange-700">{formatINR(calc?.subtotal || 0)}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocusPreviewId(item.localId);
+                        setPreviewOpen(true);
+                      }}
+                      title="Preview how this page looks before printing"
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> Preview
+                    </button>
                     <button type="button" onClick={() => removeItem(item.localId)} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -872,17 +923,180 @@ export default function CustomerUploadPage() {
               </div>
             )}
 
+            {shop.expressMode && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-amber-500 text-amber-600" />
+                <span>
+                  <strong>Express Mode ON:</strong> Check your preview next — printing starts <strong>automatically</strong> once you confirm!
+                </span>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting || items.length === 0 || !shop.isOpen}
               className="btn-shimmer mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-extrabold text-white disabled:opacity-50"
             >
-              {submitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-              {submitting ? 'Uploading…' : 'Send Secure Print Order'}
+              {submitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : shop.expressMode ? <Zap className="h-4 w-4 fill-white" /> : <Eye className="h-4 w-4" />}
+              {submitting ? 'Starting Print…' : shop.expressMode ? 'Preview & Auto-Print Now' : 'Preview & Confirm Order'}
             </button>
           </div>
         </div>
       </form>
+
+      {/* Pre-Print Live Visual Preview & Confirm Modal */}
+      {previewOpen && items.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-3 backdrop-blur-sm sm:p-6">
+          <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+              <div>
+                <h3 className="flex items-center gap-2 text-lg font-black text-slate-900">
+                  <Eye className="h-5 w-5 text-blue-600" />
+                  Pre-Print Preview — Check How It Looks
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Verify layout, color mode ({items.some((x) => x.meta.colorMode === 'color') ? 'Color included' : 'B&W'}), and copies before printing.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewOpen(false);
+                  setFocusPreviewId(null);
+                }}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {shop.expressMode && (
+              <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs font-bold text-amber-900">
+                <Zap className="h-4 w-4 shrink-0 fill-amber-500 text-amber-600" />
+                Express Auto-Print is ON — the moment you click Confirm, the shop printer starts automatically!
+              </div>
+            )}
+
+            {/* Modal Body: Visual Sheet Previews */}
+            <div className="flex-1 space-y-5 overflow-y-auto bg-slate-100 p-4 sm:p-6">
+              {(focusPreviewId ? items.filter((x) => x.localId === focusPreviewId) : items).map((it) => {
+                const idx = items.findIndex((x) => x.localId === it.localId);
+                const calc = totals.breakdown[idx];
+                const url = previewUrls[it.localId];
+                const isPdf = it.meta.mimeType === 'application/pdf' || it.meta.originalName.toLowerCase().endsWith('.pdf');
+                const isBw = it.meta.colorMode === 'bw';
+                const isLandscape = it.meta.orientation === 'landscape';
+
+                return (
+                  <div key={it.localId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-900">{it.meta.originalName}</p>
+                        <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                          <span className={`rounded px-1.5 py-0.5 ${isBw ? 'bg-slate-200 text-slate-800' : 'bg-blue-100 text-blue-700'}`}>
+                            {isBw ? 'B&W PRINT' : 'COLOR PRINT'}
+                          </span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{it.meta.paperSize}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{it.meta.duplex ? 'DUPLEX' : 'SINGLE SIDE'}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{it.meta.copies}x COPY</span>
+                          <span className="rounded bg-orange-100 px-1.5 py-0.5 text-orange-800">
+                            {calc?.physicalSheets || 1} sheet(s) · {formatINR(calc?.subtotal || 0)}
+                          </span>
+                        </div>
+                      </div>
+                      {url && (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" /> Open Full Tab
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex justify-center bg-slate-200/70 p-4">
+                      {isPdf && url ? (
+                        <iframe
+                          src={`${url}#toolbar=0&navpanes=0&view=FitH`}
+                          title={`Preview ${it.meta.originalName}`}
+                          className="h-[380px] w-full rounded-lg border border-slate-300 bg-white shadow-md"
+                        />
+                      ) : url ? (
+                        <div
+                          className={`flex items-center justify-center overflow-hidden rounded-sm border border-slate-300 bg-white p-4 shadow-lg ${
+                            isLandscape ? 'aspect-[297/210] w-full max-w-lg' : 'aspect-[210/297] w-full max-w-[300px]'
+                          }`}
+                        >
+                          <img
+                            src={url}
+                            alt={`Preview ${it.meta.originalName}`}
+                            className={`max-h-full max-w-full object-contain ${isBw ? 'grayscale contrast-110' : ''}`}
+                          />
+                        </div>
+                      ) : (
+                        <div className="py-10 text-xs text-slate-500">Generating preview…</div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {focusPreviewId && items.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setFocusPreviewId(null)}
+                  className="mx-auto block rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-slate-700"
+                >
+                  Show All {items.length} Files
+                </button>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4">
+              <div className="text-xs text-slate-600">
+                Total: <strong className="text-lg font-black text-slate-900">{formatINR(totals.totalAmount)}</strong>{' '}
+                · {totals.totalSheets} sheet(s) · {paymentMethod.toUpperCase()}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setPreviewOpen(false);
+                    setFocusPreviewId(null);
+                  }}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  ← Back & Edit
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={submitConfirmedOrder}
+                  className="btn-shimmer inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
+                >
+                  {submitting ? (
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                  ) : shop.expressMode ? (
+                    <Zap className="h-4 w-4 fill-white" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  {submitting
+                    ? 'Sending to Printer…'
+                    : shop.expressMode
+                    ? 'Looks Good — Confirm & Start Printing!'
+                    : 'Looks Good — Confirm & Send Order'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

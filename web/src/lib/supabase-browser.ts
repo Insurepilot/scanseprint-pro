@@ -44,6 +44,7 @@ export function rowToShop(row: any): Shop {
     isOpen: Boolean(row.is_open),
     openHours: row.open_hours || '8:00 AM - 9:30 PM',
     autoPrintPaid: Boolean(row.auto_print_paid),
+    expressMode: Boolean(row.express_mode),
     requirePickupPin: row.require_pickup_pin !== false,
     maxFilesPerOrder: Number(row.max_files_per_order) || 10,
     maxFileSizeMb: Number(row.max_file_size_mb) || 20,

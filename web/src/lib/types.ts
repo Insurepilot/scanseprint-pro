@@ -43,6 +43,7 @@ export interface Shop {
   isOpen: boolean;
   openHours: string;
   autoPrintPaid: boolean;
+  expressMode?: boolean;
   requirePickupPin: boolean;
   maxFilesPerOrder: number;
   maxFileSizeMb: number;
