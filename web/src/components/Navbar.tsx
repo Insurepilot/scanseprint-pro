@@ -1,20 +1,41 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Printer, QrCode, LayoutDashboard, Wrench, Globe, Download } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Printer,
+  QrCode,
+  LayoutDashboard,
+  Wrench,
+  Globe,
+  Download,
+  LogIn,
+  LogOut,
+} from 'lucide-react';
 import { useLang } from './LangContext';
+import { useAuth } from './AuthContext';
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { lang, toggleLang, t } = useLang();
+  const { user, shop, signOut } = useAuth();
 
   const navItems = [
     { href: '/', label: t('Home', 'होम'), icon: Printer },
-    { href: '/s/demo-cyber-cafe', label: t('QR Demo', 'QR डेमो'), icon: QrCode },
-    { href: '/dashboard', label: t('Dashboard', 'डैशबोर्ड'), icon: LayoutDashboard },
+    ...(shop
+      ? [{ href: `/s/${shop.slug}`, label: t('My Shop QR', 'मेरा QR'), icon: QrCode }]
+      : []),
+    ...(user
+      ? [{ href: '/dashboard', label: t('Dashboard', 'डैशबोर्ड'), icon: LayoutDashboard }]
+      : []),
     { href: '/tools', label: t('Free Tools', 'फ्री टूल्स'), icon: Wrench },
   ];
+
+  async function handleLogout() {
+    await signOut();
+    router.push('/');
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-orange-100/90 bg-white/90 backdrop-blur-md">
@@ -79,12 +100,23 @@ export default function Navbar() {
             {lang === 'en' ? 'हिंदी' : 'EN'}
           </button>
 
-          <Link
-            href="/s/demo-cyber-cafe"
-            className="btn-shimmer hidden shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold text-white shadow-sm sm:inline-flex"
-          >
-            {t('Upload & Print', 'प्रिंट भेजें')}
-          </Link>
+          {user ? (
+            <button
+              onClick={handleLogout}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-600"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              {t('Sign Out', 'लॉगआउट')}
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="btn-shimmer inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              {t('Login / Sign Up', 'लॉगिन / साइनअप')}
+            </Link>
+          )}
         </div>
       </div>
 

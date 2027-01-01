@@ -24,8 +24,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    const shopSlug = String(formData.get('shopSlug') || 'demo-cyber-cafe');
+    const shopSlug = String(formData.get('shopSlug') || '');
     const shop = getShopBySlug(shopSlug) || getPrimaryShop();
+
+    if (!shop) {
+      return NextResponse.json(
+        { error: 'Shop not found. Please register a shop first.' },
+        { status: 404 }
+      );
+    }
 
     if (!shop.isOpen) {
       return NextResponse.json(

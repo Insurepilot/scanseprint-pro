@@ -70,8 +70,8 @@ export default function FreeToolsPage() {
   const [imgFiles, setImgFiles] = useState<File[]>([]);
 
   // UPI QR & Rate List Poster
-  const [upiId, setUpiId] = useState('yourshop@ybl');
-  const [shopName, setShopName] = useState('Sharma Digital Cyber Café');
+  const [upiId, setUpiId] = useState('');
+  const [shopName, setShopName] = useState('');
   const [upiAmount, setUpiAmount] = useState('');
   const [upiQr, setUpiQr] = useState('');
   const [rateBw, setRateBw] = useState('2');

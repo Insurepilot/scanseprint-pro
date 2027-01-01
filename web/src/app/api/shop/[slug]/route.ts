@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPrimaryShop, getShopBySlug } from '@/lib/store';
+import { createClient } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,25 +9,39 @@ export async function GET(
   context: { params: { slug: string } }
 ) {
   const slug = context.params.slug;
-  const shop = getShopBySlug(slug) || (slug === 'demo-cyber-cafe' ? getPrimaryShop() : null);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
-  if (!shop) {
+  if (!url || !key) {
+    return NextResponse.json({ error: 'Shop database not configured' }, { status: 503 });
+  }
+
+  const sb = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await sb
+    .from('shops')
+    .select(
+      'id, slug, name, tagline, phone, address, upi_id, is_open, open_hours, require_pickup_pin, max_files_per_order, max_file_size_mb, pricing'
+    )
+    .eq('slug', slug)
+    .maybeSingle();
+
+  if (error || !data) {
     return NextResponse.json({ error: 'Shop not found' }, { status: 404 });
   }
 
   return NextResponse.json({
-    id: shop.id,
-    slug: shop.slug,
-    name: shop.name,
-    tagline: shop.tagline,
-    phone: shop.phone,
-    address: shop.address,
-    upiId: shop.upiId,
-    isOpen: shop.isOpen,
-    openHours: shop.openHours,
-    requirePickupPin: shop.requirePickupPin,
-    maxFilesPerOrder: shop.maxFilesPerOrder,
-    maxFileSizeMb: shop.maxFileSizeMb,
-    pricing: shop.pricing,
+    id: data.id,
+    slug: data.slug,
+    name: data.name,
+    tagline: data.tagline,
+    phone: data.phone,
+    address: data.address,
+    upiId: data.upi_id,
+    isOpen: data.is_open,
+    openHours: data.open_hours,
+    requirePickupPin: data.require_pickup_pin,
+    maxFilesPerOrder: data.max_files_per_order,
+    maxFileSizeMb: data.max_file_size_mb,
+    pricing: data.pricing,
   });
 }

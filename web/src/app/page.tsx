@@ -25,6 +25,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { useLang } from '@/components/LangContext';
+import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
 interface InstallerMeta {
   available: boolean;
@@ -33,12 +34,21 @@ interface InstallerMeta {
   directUrl?: string;
 }
 
+interface RealShopItem {
+  id: string;
+  name: string;
+  slug: string;
+  address: string;
+  is_open: boolean;
+}
+
 export default function HomePage() {
   const { t } = useLang();
   const [installer, setInstaller] = useState<InstallerMeta>({
     available: false,
     filename: 'ScanSePrint-Pro-Agent-Setup.exe',
   });
+  const [realShops, setRealShops] = useState<RealShopItem[]>([]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -46,6 +56,17 @@ export default function HomePage() {
       .then((r) => r.json())
       .then((d: InstallerMeta) => setInstaller(d))
       .catch(() => {});
+
+    const sb = getSupabaseBrowser();
+    if (sb) {
+      sb.from('shops')
+        .select('id, name, slug, address, is_open')
+        .order('created_at', { ascending: false })
+        .limit(6)
+        .then(({ data }) => {
+          if (data) setRealShops(data as RealShopItem[]);
+        });
+    }
   }, []);
 
   const features = [
@@ -193,13 +214,6 @@ export default function HomePage() {
     },
   ];
 
-  const leaderboard = [
-    { rank: '#1', name: 'Sharma Digital Cyber Café', city: 'Patna, BR', prints: '4,820+' },
-    { rank: '#2', name: 'Patel Xerox & CSC Center', city: 'Satara, MH', prints: '3,940+' },
-    { rank: '#3', name: 'New Maa Print Hub', city: 'Bhagalpur, BR', prints: '3,210+' },
-    { rank: '#4', name: 'Kisan E-Mitra & Prints', city: 'Jaipur, RJ', prints: '2,890+' },
-  ];
-
   const marqueeItems = [
     '⚡ Zero-App QR Print',
     '🔒 AES-256-GCM Encrypted Vault',
@@ -242,11 +256,11 @@ export default function HomePage() {
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                href="/s/demo-cyber-cafe"
+                href="/login"
                 className="btn-shimmer inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25"
               >
                 <QrCode className="h-4 w-4" />
-                {t('Try Live QR Demo', 'लाइव QR डेमो देखें')}
+                {t('Create Free Shop Account', 'फ्री शॉप अकाउंट बनाएं')}
                 <ArrowRight className="h-4 w-4" />
               </Link>
 
@@ -255,7 +269,7 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-5 py-3.5 text-sm font-extrabold text-blue-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-50"
               >
                 <Printer className="h-4 w-4" />
-                {t('Open Shop Dashboard', 'शॉप डैशबोर्ड')}
+                {t('Shop Login / Dashboard', 'शॉप लॉगिन / डैशबोर्ड')}
               </Link>
 
               <a
@@ -553,43 +567,57 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Demo Leaderboard */}
+          {/* Real Registered Shops (Live from Supabase — Zero Demo Data!) */}
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-amber-500" />
+                <Trophy className="h-5 w-5 text-emerald-500" />
                 <h3 className="text-base font-black text-slate-900">
-                  {t('Active Print Shops (Demo)', 'टॉप प्रिंट शॉप्स (डेमो)')}
+                  {t('Registered Print Shops (Live)', 'रजिस्टर्ड प्रिंट शॉप्स (लाइव)')}
                 </h3>
               </div>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
-                Sample
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                {realShops.length} Live
               </span>
             </div>
-            <div className="space-y-2.5">
-              {leaderboard.map((row) => (
-                <div
-                  key={row.rank}
-                  className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 transition hover:border-orange-200 hover:bg-orange-50/40"
+            {realShops.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-orange-200 bg-orange-50/40 p-6 text-center">
+                <QrCode className="mx-auto h-8 w-8 text-orange-500" />
+                <p className="mt-2 text-xs font-bold text-slate-800">
+                  {t('No demo shops — 100% real database!', 'कोई डेमो डेटा नहीं — 100% असली डेटाबेस!')}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {t('Be the first shop to sign up and appear live here.', 'पहले साइनअप करके अपनी शॉप लाइव करें।')}
+                </p>
+                <Link
+                  href="/login"
+                  className="btn-shimmer mt-3 inline-flex rounded-lg px-4 py-2 text-xs font-bold text-white"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-xs font-black text-white">
-                      {row.rank}
-                    </span>
+                  Create Shop #1 →
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {realShops.map((row) => (
+                  <Link
+                    key={row.id}
+                    href={`/s/${row.slug}`}
+                    className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 transition hover:border-orange-200 hover:bg-orange-50/40"
+                  >
                     <div>
                       <p className="text-xs font-bold text-slate-900">{row.name}</p>
-                      <p className="text-[11px] text-slate-500">{row.city}</p>
+                      <p className="text-[11px] text-slate-500">{row.address || `/s/${row.slug}`}</p>
                     </div>
-                  </div>
-                  <span className="rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-black text-emerald-700">
-                    {row.prints}
-                  </span>
-                </div>
-              ))}
-            </div>
+                    <span className={`rounded-lg px-2 py-1 text-[10px] font-black ${row.is_open ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+                      {row.is_open ? 'OPEN' : 'CLOSED'}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
             <p className="mt-4 flex items-center gap-1.5 text-[11px] text-slate-500">
-              <Clock className="h-3.5 w-3.5 text-orange-500" />
-              Sample showcase data illustrating multi-shop leaderboard capability.
+              <Clock className="h-3.5 w-3.5 text-emerald-500" />
+              Powered live by Supabase PostgreSQL (ap-south-1 Mumbai).
             </p>
           </div>
         </div>
@@ -644,7 +672,7 @@ export default function HomePage() {
             ScanSePrint Pro — ₹0/month Open Print Automation Suite
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/s/demo-cyber-cafe" className="hover:text-orange-600">QR Demo</Link>
+            <Link href="/login" className="hover:text-orange-600">Login / Sign Up</Link>
             <Link href="/dashboard" className="hover:text-orange-600">Dashboard</Link>
             <Link href="/tools" className="hover:text-orange-600">Free Tools</Link>
             <a href="/api/agent/download" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline">

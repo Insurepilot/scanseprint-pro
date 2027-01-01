@@ -6,6 +6,9 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const shop = getPrimaryShop();
+  if (!shop) {
+    return NextResponse.json({ error: 'No shop registered' }, { status: 404 });
+  }
   return NextResponse.json(shop);
 }
 

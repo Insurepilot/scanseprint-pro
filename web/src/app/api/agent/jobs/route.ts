@@ -14,13 +14,14 @@ export async function GET(req: NextRequest) {
   }
 
   const shop = getPrimaryShop();
+  const autoPrintPaid = Boolean(shop?.autoPrintPaid);
   const orders = listOrders({ shopId: agent.shopId, status: 'queued' });
   const jobs = orders.filter((o) =>
-    shop.autoPrintPaid ? o.paymentStatus === 'paid' : true
+    autoPrintPaid ? o.paymentStatus === 'paid' : true
   );
 
   return NextResponse.json({
-    autoPrintPaid: shop.autoPrintPaid,
+    autoPrintPaid,
     paused: agent.paused,
     jobs: jobs.map((o) => ({
       id: o.id,
