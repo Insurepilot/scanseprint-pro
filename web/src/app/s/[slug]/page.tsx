@@ -42,6 +42,7 @@ import {
 import { countPdfPagesClient, arrangeIdCardOnA4 } from '@/lib/pdf-utils';
 import { cleanDocumentImage, DocCleanMode } from '@/lib/ai-doc-clean';
 import LivePrinter3D from '@/components/LivePrinter3D';
+import { playPrinterStartSound, playPrintDoneSound } from '@/components/SoundAlert';
 import { useLang } from '@/components/LangContext';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/StatusBadge';
 import {
@@ -216,7 +217,15 @@ export default function CustomerUploadPage() {
             .select('*, order_files(*)')
             .eq('id', activeOrder.id)
             .maybeSingle();
-          if (data) setActiveOrder(rowToOrder(data));
+          if (data) {
+            const nextOrder = rowToOrder(data);
+            if (nextOrder.status === 'printing' && activeOrder.status !== 'printing') {
+              playPrinterStartSound();
+            } else if (nextOrder.status === 'printed' && activeOrder.status !== 'printed') {
+              playPrintDoneSound();
+            }
+            setActiveOrder(nextOrder);
+          }
         }
       )
       .subscribe();

@@ -244,6 +244,25 @@ body {
   animation: inputSheetPull 1.4s ease-in-out infinite;
 }
 
+@keyframes checkPop3D {
+  0% { transform: scale(0.2) rotateY(-180deg); opacity: 0; }
+  60% { transform: scale(1.18) rotateY(15deg); opacity: 1; }
+  100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+}
+
+@keyframes confettiBurst {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx, 30px), var(--ty, -40px)) scale(1) rotate(220deg); opacity: 0; }
+}
+
+.animate-check-pop-3d {
+  animation: checkPop3D 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.confetti-dot {
+  animation: confettiBurst 1.3s ease-out infinite;
+}
+
 /* Crisp standee printing */
 @media print {
   body * {

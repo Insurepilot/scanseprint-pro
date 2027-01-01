@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 
 /**
  * Counts pages in a PDF file completely client-side using pdf-lib.
@@ -255,7 +255,8 @@ export async function arrangeIdCardOnA4(params: {
         y: y - 2,
         width: cardW + 4,
         height: cardH + 4,
-        borderWidth: 0.75,
+        borderWidth: 0.9,
+        borderColor: rgb(0.45, 0.5, 0.58),
         borderDashArray: [4, 3],
       });
     }
@@ -269,7 +270,8 @@ export async function arrangeIdCardOnA4(params: {
           y: y - 2,
           width: cardW + 4,
           height: cardH + 4,
-          borderWidth: 0.75,
+          borderWidth: 0.9,
+          borderColor: rgb(0.45, 0.5, 0.58),
           borderDashArray: [4, 3],
         });
       }

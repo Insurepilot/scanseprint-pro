@@ -32,7 +32,7 @@ import {
 import { Order, OrderStatus, Shop } from '@/lib/types';
 import { formatBytes, formatINR } from '@/lib/pricing';
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/StatusBadge';
-import { playNewOrderChime } from '@/components/SoundAlert';
+import { playNewOrderChime, playPrinterStartSound, playPrintDoneSound } from '@/components/SoundAlert';
 import { useLang } from '@/components/LangContext';
 import { useAuth } from '@/components/AuthContext';
 import LivePrinter3D from '@/components/LivePrinter3D';
@@ -184,6 +184,14 @@ export default function DashboardPage() {
             if (soundOn) playNewOrderChime();
             const rec = payload.new as { order_no?: string };
             showToast(`New live order ${rec.order_no || ''} received!`);
+          } else if (payload.eventType === 'UPDATE' && soundOn) {
+            const rec = payload.new as { status?: string; order_no?: string };
+            if (rec.status === 'printing') {
+              playPrinterStartSound();
+            } else if (rec.status === 'printed') {
+              playPrintDoneSound();
+              showToast(`Order ${rec.order_no || ''} printed & ready!`);
+            }
           }
           fetchShopData();
         }
@@ -442,6 +450,12 @@ export default function DashboardPage() {
       await supabase.from('shops').update({ stock: nextStock }).eq('id', shop.id);
       await supabase.from('orders').update({ stock_deducted: true }).eq('id', order.id);
       await refreshShop();
+    }
+
+    if (patch.status === 'printing' && soundOn) {
+      playPrinterStartSound();
+    } else if (patch.status === 'printed' && soundOn) {
+      playPrintDoneSound();
     }
 
     if (patch.status === 'collected') {
@@ -866,12 +880,16 @@ export default function DashboardPage() {
                     <p className="text-xl font-black text-slate-900">{formatINR(order.totalAmount)}</p>
                   </div>
 
-                  {order.status === 'printing' && (
+                  {(order.status === 'printing' || order.status === 'printed') && (
                     <div className="mt-3">
                       <LivePrinter3D
                         orderNo={order.orderNo}
-                        label={`Sending ${order.files.length} file(s) to connected Windows Agent…`}
-                        status="printing"
+                        label={
+                          order.status === 'printing'
+                            ? `Sending ${order.files.length} file(s) to connected Windows Agent…`
+                            : `Printed & ready! Ask ${order.customerName} for 4-digit Pickup PIN.`
+                        }
+                        status={order.status === 'printing' ? 'printing' : 'printed'}
                         compact
                       />
                     </div>

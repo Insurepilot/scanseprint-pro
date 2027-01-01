@@ -1,4 +1,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell } = require('electron');
+// Keep automatic polling responsive even when minimized to tray or unfocused!
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -30,7 +33,7 @@ let currentPrintState = {
   lastOutputPath: '',
 };
 
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.0.6';
 const DEFAULT_SERVER_URL = 'https://scanseprint-pro.vercel.app';
 
 function getDemoOutputDir() {
@@ -285,6 +288,7 @@ async function pollAndProcessJobs(manualCheck = false) {
     if (manualCheck) addLog('Queue is PAUSED — click Resume first.', 'warn');
     return;
   }
+  // Always pick up orders automatically when paired & not paused (manualCheck also clears skip cache)
   if (config.autoPrintEnabled === false && !manualCheck) return;
 
   try {
@@ -432,7 +436,7 @@ function createWindow() {
     width: 580,
     height: 800,
     resizable: true,
-    title: 'PrintPay Agent v1.0.5',
+    title: 'PrintPay Agent v1.0.6',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -464,16 +468,22 @@ app.whenReady().then(async () => {
 
   createWindow();
 
-  heartbeatTimer = setInterval(sendHeartbeat, 12_000);
-  pollTimer = setInterval(() => pollAndProcessJobs(false), 2_500);
+  heartbeatTimer = setInterval(sendHeartbeat, 10_000);
+  const runAutoPollLoop = async () => {
+    try {
+      await pollAndProcessJobs(false);
+    } finally {
+      pollTimer = setTimeout(runAutoPollLoop, 1_500);
+    }
+  };
   sendHeartbeat();
-  pollAndProcessJobs(false);
+  runAutoPollLoop();
 });
 
 app.on('before-quit', () => {
   app.isQuiting = true;
   if (heartbeatTimer) clearInterval(heartbeatTimer);
-  if (pollTimer) clearInterval(pollTimer);
+  if (pollTimer) clearTimeout(pollTimer);
 });
 
 ipcMain.handle('agent:getState', async () => {

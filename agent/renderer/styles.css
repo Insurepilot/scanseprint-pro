@@ -254,6 +254,38 @@ body {
 .step-pill { margin-left: auto; font-family: monospace; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,0.12); color: #e2e8f0; }
 .printer-stage.printing .step-pill { background: rgba(34,211,238,0.22); color: #67e8f9; }
 .printer-stage.printed .step-pill { background: rgba(52,211,153,0.25); color: #6ee7b7; }
+
+/* Unique 3D Done Celebration Badge + Confetti Burst */
+.confetti-burst { display: none; position: absolute; inset: 0; z-index: 15; align-items: center; justify-content: center; pointer-events: none; }
+.printer-stage.printed .confetti-burst { display: flex; }
+.printer-stage.printed .chassis { opacity: 0.65; }
+.done-badge {
+  width: 52px; height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: 2px solid #a7f3d0;
+  color: #fff;
+  font-size: 28px; font-weight: 900;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 28px rgba(52,211,153,0.9);
+  animation: popCheck3D 0.65s cubic-bezier(0.22,1,0.36,1) both;
+}
+.cf { position: absolute; width: 8px; height: 8px; border-radius: 2px; animation: burstOut 1.3s ease-out infinite; }
+.cf.c1 { background: #fb923c; --tx: -50px; --ty: -42px; }
+.cf.c2 { background: #22d3ee; --tx: 54px; --ty: -36px; animation-delay: 0.12s; }
+.cf.c3 { background: #6ee7b7; --tx: -40px; --ty: 34px; animation-delay: 0.25s; }
+.cf.c4 { background: #facc15; --tx: 44px; --ty: 30px; animation-delay: 0.18s; }
+.cf.c5 { background: #f472b6; --tx: 6px; --ty: -50px; animation-delay: 0.08s; }
+.cf.c6 { background: #fff; --tx: -58px; --ty: -4px; animation-delay: 0.3s; }
+@keyframes popCheck3D {
+  0% { transform: scale(0.2) rotateY(-180deg); opacity: 0; }
+  65% { transform: scale(1.18) rotateY(15deg); opacity: 1; }
+  100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+}
+@keyframes burstOut {
+  0% { transform: translate(0,0) scale(0.4) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(1) rotate(220deg); opacity: 0; }
+}
 .mini-actions { display: flex; gap: 6px; }
 
 .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 13px; margin-bottom: 11px; }

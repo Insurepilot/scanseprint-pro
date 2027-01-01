@@ -7,23 +7,65 @@ function renderLogs(logs) {
     .join('');
 }
 
+function playPrinterStartSound() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    const servo = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    servo.type = 'sawtooth';
+    servo.frequency.setValueAtTime(110, now);
+    servo.frequency.exponentialRampToValueAtTime(240, now + 0.25);
+    servo.frequency.exponentialRampToValueAtTime(180, now + 0.55);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(320, now);
+    filter.Q.setValueAtTime(2.5, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.11, now + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.06, now + 0.45);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    servo.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    servo.start(now);
+    servo.stop(now + 0.64);
+    [0.2, 0.36].forEach((offset) => {
+      const t = ctx.createOscillator();
+      const tg = ctx.createGain();
+      t.type = 'square';
+      t.frequency.setValueAtTime(620, now + offset);
+      t.frequency.exponentialRampToValueAtTime(260, now + offset + 0.04);
+      tg.gain.setValueAtTime(0.06, now + offset);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
+      t.connect(tg);
+      tg.connect(ctx.destination);
+      t.start(now + offset);
+      t.stop(now + offset + 0.05);
+    });
+  } catch {}
+}
+
 function playDoneChime() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
     const now = ctx.currentTime;
-    [523.25, 659.25, 783.99].forEach((freq, i) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now + i * 0.09);
       g.gain.setValueAtTime(0.001, now + i * 0.09);
-      g.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.28);
+      g.gain.exponentialRampToValueAtTime(0.16, now + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.32);
       osc.connect(g);
       g.connect(ctx.destination);
       osc.start(now + i * 0.09);
-      osc.stop(now + i * 0.09 + 0.3);
+      osc.stop(now + i * 0.09 + 0.35);
     });
   } catch {}
 }
@@ -61,7 +103,9 @@ function renderPrintState(st) {
         : 'FEED OUT';
   }
 
-  if (prevPrintStatus === 'printing' && st.status === 'printed') {
+  if (prevPrintStatus !== 'printing' && st.status === 'printing') {
+    playPrinterStartSound();
+  } else if (prevPrintStatus === 'printing' && st.status === 'printed') {
     playDoneChime();
   }
   prevPrintStatus = st.status || 'idle';
