@@ -3,13 +3,13 @@ import fs from 'fs';
 import path from 'path';
 
 const DATA_DIR = process.env.VERCEL
-  ? path.join('/tmp', 'scanseprint-data')
+  ? path.join('/tmp', 'printpay-data')
   : path.join(process.cwd(), 'data');
 const KEY_FILE = path.join(DATA_DIR, 'key.hex');
 
 declare global {
   // eslint-disable-next-line no-var
-  var __scanseprintMasterKey: Buffer | undefined;
+  var __printpayMasterKey: Buffer | undefined;
 }
 
 function ensureDataDir() {
@@ -19,14 +19,14 @@ function ensureDataDir() {
 }
 
 export function getMasterKey(): Buffer {
-  if (globalThis.__scanseprintMasterKey) {
-    return globalThis.__scanseprintMasterKey;
+  if (globalThis.__printpayMasterKey) {
+    return globalThis.__printpayMasterKey;
   }
 
   const envKey = process.env.MASTER_ENCRYPTION_KEY?.trim();
   if (envKey && /^[0-9a-fA-F]{64}$/.test(envKey)) {
     const key = Buffer.from(envKey, 'hex');
-    globalThis.__scanseprintMasterKey = key;
+    globalThis.__printpayMasterKey = key;
     return key;
   }
 
@@ -36,17 +36,17 @@ export function getMasterKey(): Buffer {
       const stored = fs.readFileSync(KEY_FILE, 'utf8').trim();
       if (/^[0-9a-fA-F]{64}$/.test(stored)) {
         const key = Buffer.from(stored, 'hex');
-        globalThis.__scanseprintMasterKey = key;
+        globalThis.__printpayMasterKey = key;
         return key;
       }
     }
     const generated = crypto.randomBytes(32);
     fs.writeFileSync(KEY_FILE, generated.toString('hex'), { mode: 0o600 });
-    globalThis.__scanseprintMasterKey = generated;
+    globalThis.__printpayMasterKey = generated;
     return generated;
   } catch {
     const fallback = crypto.randomBytes(32);
-    globalThis.__scanseprintMasterKey = fallback;
+    globalThis.__printpayMasterKey = fallback;
     return fallback;
   }
 }

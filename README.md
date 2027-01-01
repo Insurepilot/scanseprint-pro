@@ -1,4 +1,4 @@
-# ScanSePrint Pro — ₹0/Month Smart QR Cloud Print & Cyber Café Suite
+# PrintPay — ₹0/Month Smart QR Cloud Print & Cyber Café Suite
 
 An advanced, zero-commission QR cloud printing system for print shops, cyber cafés, Xerox/photocopy shops, and CSC centers—designed to run **100% free of cost**.
 

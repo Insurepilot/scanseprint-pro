@@ -5,7 +5,7 @@ import { AuthProvider } from '@/components/AuthContext';
 import Navbar from '@/components/Navbar';
 
 export const metadata: Metadata = {
-  title: 'ScanSePrint Pro — Free QR Cloud Print & Cyber Café Suite',
+  title: 'PrintPay — Free QR Cloud Print & Cyber Café Suite',
   description:
     '₹0/month QR-based document printing platform with real Supabase Auth, private encrypted storage, direct UPI (0% commission), Windows auto-print agent, and 7 free cyber café tools.',
 };

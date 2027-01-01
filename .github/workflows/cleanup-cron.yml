@@ -1,4 +1,4 @@
-name: ScanSePrint Pro Auto-Delete Privacy Cron
+name: PrintPay Auto-Delete Privacy Cron
 
 on:
   schedule:

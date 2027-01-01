@@ -3,16 +3,16 @@ import { SSEEventPayload } from './types';
 
 declare global {
   // eslint-disable-next-line no-var
-  var __scanseprintEmitter: EventEmitter | undefined;
+  var __printpayEmitter: EventEmitter | undefined;
 }
 
 function getEmitter(): EventEmitter {
-  if (!globalThis.__scanseprintEmitter) {
+  if (!globalThis.__printpayEmitter) {
     const emitter = new EventEmitter();
     emitter.setMaxListeners(200);
-    globalThis.__scanseprintEmitter = emitter;
+    globalThis.__printpayEmitter = emitter;
   }
-  return globalThis.__scanseprintEmitter;
+  return globalThis.__printpayEmitter;
 }
 
 export function broadcastEvent(event: Omit<SSEEventPayload, 'timestamp'>) {

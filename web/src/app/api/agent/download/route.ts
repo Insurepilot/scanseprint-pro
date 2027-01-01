@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DOWNLOAD_FILENAME = 'ScanSePrint-Pro-Agent-Setup.exe';
+const DOWNLOAD_FILENAME = 'PrintPay-Agent-Setup.exe';
 
 function getInstallerPath() {
   return path.join(process.cwd(), 'public', 'downloads', DOWNLOAD_FILENAME);
@@ -74,7 +74,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         error:
-          'Windows installer (.exe) has not been uploaded yet. Set NEXT_PUBLIC_AGENT_DOWNLOAD_URL (GitHub Release URL) or copy ScanSePrint-Pro-Agent-Setup.exe to public/downloads/.',
+          'Windows installer (.exe) has not been uploaded yet. Set NEXT_PUBLIC_AGENT_DOWNLOAD_URL (GitHub Release URL) or copy PrintPay-Agent-Setup.exe to public/downloads/.',
       },
       { status: 404 }
     );

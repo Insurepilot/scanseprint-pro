@@ -1,7 +1,7 @@
 {
-  "name": "scanseprint-pro-agent",
-  "version": "1.0.2",
-  "description": "Free Windows Auto-Print Desktop Agent for ScanSePrint Pro (Electron + SumatraPDF CLI)",
+  "name": "printpay-agent",
+  "version": "1.0.3",
+  "description": "Free Windows Auto-Print Desktop Agent for PrintPay (Electron + SumatraPDF CLI)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -15,8 +15,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "in.scanseprintpro.agent",
-    "productName": "ScanSePrint Pro Agent",
+    "appId": "in.printpay.agent",
+    "productName": "PrintPay Agent",
     "directories": {
       "output": "dist"
     },
@@ -35,6 +35,8 @@
       }
     ],
     "win": {
+      "icon": "build/icon.png",
+      "artifactName": "PrintPay-Agent-Setup.exe",
       "target": [
         {
           "target": "nsis",

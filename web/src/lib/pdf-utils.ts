@@ -144,8 +144,8 @@ export async function compressPdfBasic(
     doc.setAuthor('');
     doc.setSubject('');
     doc.setKeywords([]);
-    doc.setCreator('ScanSePrint Pro');
-    doc.setProducer('ScanSePrint Pro');
+    doc.setCreator('PrintPay');
+    doc.setProducer('PrintPay');
     return doc.save({ useObjectStreams: true });
   }
 

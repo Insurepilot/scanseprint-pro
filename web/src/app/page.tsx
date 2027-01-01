@@ -46,7 +46,7 @@ export default function HomePage() {
   const { t } = useLang();
   const [installer, setInstaller] = useState<InstallerMeta>({
     available: false,
-    filename: 'ScanSePrint-Pro-Agent-Setup.exe',
+    filename: 'PrintPay-Agent-Setup.exe',
   });
   const [realShops, setRealShops] = useState<RealShopItem[]>([]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -416,8 +416,8 @@ export default function HomePage() {
               </div>
               <h2 className="mt-3 text-2xl font-black sm:text-3xl">
                 {t(
-                  'Download ScanSePrint Pro Agent (.exe) & Enable Auto-Printing',
-                  'ScanSePrint Pro Agent (.exe) डाउनलोड करें और ऑटो-प्रिंट चालू करें'
+                  'Download PrintPay Agent (.exe) & Enable Auto-Printing',
+                  'PrintPay Agent (.exe) डाउनलोड करें और ऑटो-प्रिंट चालू करें'
                 )}
               </h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
@@ -450,7 +450,7 @@ export default function HomePage() {
               <p className="mt-3 text-[11px] text-slate-400">
                 {installer.available
                   ? '✓ Verified installer ready on this server · Unsigned community build (if SmartScreen appears, click "More info → Run anyway").'
-                  : 'Installer builds via agent/npm run build:win and serves automatically from /downloads/ScanSePrint-Pro-Agent-Setup.exe.'}
+                  : 'Installer builds via agent/npm run build:win and serves automatically from /downloads/PrintPay-Agent-Setup.exe.'}
               </p>
             </div>
 
@@ -461,7 +461,7 @@ export default function HomePage() {
               <ol className="space-y-3 text-xs text-slate-200">
                 <li className="flex gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500 font-black text-white">1</span>
-                  <span>Download & run <strong>ScanSePrint-Pro-Agent-Setup.exe</strong> on Windows 10/11.</span>
+                  <span>Download & run <strong>PrintPay-Agent-Setup.exe</strong> on Windows 10/11.</span>
                 </li>
                 <li className="flex gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500 font-black text-white">2</span>
@@ -531,7 +531,7 @@ export default function HomePage() {
                 <span className="absolute -top-3 right-5 rounded-full bg-orange-500 px-3 py-0.5 text-[10px] font-black text-white">
                   RECOMMENDED
                 </span>
-                <p className="text-xs font-bold uppercase text-orange-600">ScanSePrint Pro Self-Host</p>
+                <p className="text-xs font-bold uppercase text-orange-600">PrintPay Self-Host</p>
                 <p className="mt-2 text-4xl font-black text-slate-900">
                   ₹0<span className="text-sm font-semibold text-slate-500"> / month</span>
                 </p>
@@ -669,7 +669,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-8 text-xs text-slate-500 sm:flex-row sm:px-6">
           <p className="flex items-center gap-1.5 font-semibold text-slate-700">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            ScanSePrint Pro — ₹0/month Open Print Automation Suite
+            PrintPay — ₹0/month Open Print Automation Suite
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/login" className="hover:text-orange-600">Login / Sign Up</Link>

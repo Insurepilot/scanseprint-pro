@@ -11,7 +11,7 @@ export async function GET() {
     process.cwd(),
     'public',
     'downloads',
-    'ScanSePrint-Pro-Agent-Setup.exe'
+    'PrintPay-Agent-Setup.exe'
   );
   const externalInstallerUrl =
     process.env.NEXT_PUBLIC_AGENT_DOWNLOAD_URL?.trim() || '';
@@ -19,7 +19,7 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
-    service: 'ScanSePrint Pro',
+    service: 'PrintPay',
     mode: isCloudMode() ? 'supabase' : 'local',
     supabaseConfigured: isSupabaseConfigured(),
     encryption: 'AES-256-GCM',

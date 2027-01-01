@@ -26,7 +26,7 @@ import { calculateOrderTotals } from './pricing';
 import { broadcastEvent } from './events';
 
 const BASE_DATA_DIR = process.env.VERCEL
-  ? path.join('/tmp', 'scanseprint-data')
+  ? path.join('/tmp', 'printpay-data')
   : path.join(process.cwd(), 'data');
 const DATA_DIR = BASE_DATA_DIR;
 const DB_FILE = path.join(DATA_DIR, 'db.json');

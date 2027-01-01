@@ -1053,7 +1053,7 @@ export default function DashboardPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="printable-area mx-auto w-full max-w-md rounded-3xl border-2 border-slate-900 bg-white p-8 text-center shadow-lg">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white">
-              <Printer className="h-3.5 w-3.5" /> SCAN SE PRINT • ZERO APP
+              <Printer className="h-3.5 w-3.5" /> PRINTPAY • ZERO APP
             </div>
             <h2 className="mt-4 text-2xl font-black text-slate-900">{shop.name}</h2>
             <p className="mt-1 text-xs text-slate-600">{shop.tagline}</p>

@@ -46,7 +46,7 @@ export default function Navbar() {
           </div>
           <div className="leading-tight">
             <div className="flex items-center gap-1.5 text-[15px] font-extrabold text-slate-900">
-              <span>ScanSePrint</span>
+              <span>PrintPay</span>
               <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-700">
                 FREE
               </span>

@@ -1,5 +1,5 @@
 -- =============================================================================
--- ScanSePrint Pro — Production Supabase Free Tier (₹0/month) Schema
+-- PrintPay — Production Supabase Free Tier (₹0/month) Schema
 -- Paste and run this inside Supabase Dashboard → SQL Editor
 -- =============================================================================
 

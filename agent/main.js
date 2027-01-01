@@ -27,7 +27,7 @@ let currentPrintState = {
   printedCount: 0,
 };
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const DEFAULT_SERVER_URL = 'https://scanseprint-pro.vercel.app';
 
 function getConfigPath() {
@@ -101,7 +101,7 @@ function notifyState() {
 function updateTrayMenu() {
   if (!tray) return;
   const menu = Menu.buildFromTemplate([
-    { label: `ScanSePrint Agent v${APP_VERSION} (${config.paused ? 'PAUSED' : 'LIVE'})`, enabled: false },
+    { label: `PrintPay Agent v${APP_VERSION} (${config.paused ? 'PAUSED' : 'LIVE'})`, enabled: false },
     { type: 'separator' },
     { label: 'Open Control Window', click: () => mainWindow && mainWindow.show() },
     { label: 'Test Demo Print', click: () => runDemoPrintTest() },
@@ -212,7 +212,7 @@ async function processSingleOrder(job) {
     body: JSON.stringify({ status: 'printing' }),
   }).catch(() => {});
 
-  const tmpDir = path.join(os.tmpdir(), 'scanseprint-vault-tmp');
+  const tmpDir = path.join(os.tmpdir(), 'printpay-vault-tmp');
   if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
 
   const filesToProcess = job.files?.length ? job.files : [{ id: 'demo', originalName: `${job.orderNo}.pdf`, colorMode: 'bw', copies: 1, paperSize: 'A4' }];
@@ -293,7 +293,7 @@ function createWindow() {
     width: 540,
     height: 760,
     resizable: true,
-    title: 'ScanSePrint Pro Agent v1.0.2',
+    title: 'PrintPay Agent v1.0.3',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -319,7 +319,7 @@ app.whenReady().then(async () => {
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVQ4y2NkYPj/n4EBCxg1gIGBgYGRkZFh8H8GBgYGRjQ2IwMDIwMDw/8MDAwMjIwMDIxIbEZGRgZGRkaG/////2dkZGRgZGBgYGD4jw8PdgNGDSAAAwAApXUP3V1aJ7cAAAAASUVORK5CYII=';
   const icon = nativeImage.createFromDataURL(iconDataUrl);
   tray = new Tray(icon);
-  tray.setToolTip('ScanSePrint Pro Agent');
+  tray.setToolTip('PrintPay Agent');
   tray.on('double-click', () => mainWindow && mainWindow.show());
   updateTrayMenu();
 
