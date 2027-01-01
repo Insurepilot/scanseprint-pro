@@ -3,54 +3,77 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PrintPay Agent v1.0.3</title>
+    <title>PrintPay Agent v1.0.4</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="header">
       <div>
-        <h1>PrintPay <span class="badge">v1.0.3</span></h1>
+        <h1>PrintPay <span class="badge">v1.0.4</span></h1>
         <p id="statusSubtitle" class="sub">Checking pairing status…</p>
       </div>
       <div id="statusDot" class="dot offline"></div>
     </header>
 
-    <!-- 3D Live Animated Printer Stage -->
+    <!-- Multi-Face 3D Live Animated Printer Stage -->
     <section id="printerStage" class="printer-stage idle">
+      <div class="stage-glow"></div>
       <div class="stage-inner">
-        <div class="iso-printer">
-          <div class="paper-in"></div>
-          <div class="printer-body">
-            <div class="leds">
-              <span class="led green"></span>
-              <span class="led orange"></span>
-              <span id="stageOrderTag" class="order-tag">STANDBY</span>
+        <div class="iso-rig">
+          <div class="floor-shadow"></div>
+          <div class="chassis">
+            <div class="input-tray">
+              <div class="input-sheet">
+                <div class="il"></div>
+                <div class="il s"></div>
+              </div>
             </div>
-            <div class="slot">
-              <div class="carriage"></div>
+            <div class="top-deck">
+              <div class="scanner-lid"></div>
+              <div class="deck-stripe"></div>
             </div>
-            <div class="exit-lip"></div>
-          </div>
-          <div class="paper-out-wrap">
-            <div class="paper-out">
-              <div class="pl head"></div>
-              <div class="pl"></div>
-              <div class="pl short"></div>
-              <div class="pl color-row"><i></i><b></b></div>
-              <div class="pl ok-bar"></div>
+            <div class="front-face">
+              <div class="side-face"></div>
+              <div class="control-bar">
+                <div class="leds">
+                  <span class="led green"></span>
+                  <span class="led orange"></span>
+                </div>
+                <div class="lcd">
+                  <span id="stageLcdState">RDY</span>
+                  <b id="stageOrderTag">---</b>
+                </div>
+              </div>
+              <div class="laser-bay">
+                <div class="laser-tint"></div>
+                <div class="carriage"></div>
+              </div>
+              <div class="exit-lip"></div>
+            </div>
+            <div class="output-bay">
+              <div class="paper-out">
+                <div class="pl head"></div>
+                <div class="pl"></div>
+                <div class="pl short"></div>
+                <div class="pl color-row"><i></i><b></b></div>
+                <div class="pl ok-bar"></div>
+              </div>
             </div>
           </div>
         </div>
 
         <div class="stage-info">
-          <div class="stage-kicker" id="stageKicker">3D VIRTUAL ENGINE READY</div>
-          <div class="stage-label" id="stageLabel">Ready — waiting for orders or click Test Demo Print</div>
+          <div class="stage-kicker" id="stageKicker">3D PRINT ENGINE READY</div>
+          <div class="stage-label" id="stageLabel">Ready — click Test Demo Print to save &amp; open a real proof sheet!</div>
           <div class="progress-track">
             <div class="progress-fill" id="stageProgress" style="width: 0%"></div>
           </div>
           <div class="stage-meta">
-            <span>Printed this session: <strong id="printedCount">0</strong></span>
-            <button id="demoPrintBtn" class="btn demo sm">⚡ Test Demo Print</button>
+            <span>Done: <strong id="printedCount">0</strong></span>
+            <div class="mini-actions">
+              <button id="demoPrintBtn" class="btn demo sm">⚡ Test Demo Print</button>
+              <button id="openFolderBtn" class="btn ghost sm" title="Open Demo Prints Folder">📂 Folder</button>
+            </div>
           </div>
         </div>
       </div>
@@ -109,7 +132,10 @@
 
     <!-- Activity Log -->
     <section class="card">
-      <h2>Live Print Activity</h2>
+      <div class="row between" style="margin-bottom:6px">
+        <h2 style="margin:0">Live Print Activity</h2>
+        <button id="lastFileBtn" class="btn secondary sm">View Last Output</button>
+      </div>
       <div id="logBox" class="log-box"></div>
     </section>
 

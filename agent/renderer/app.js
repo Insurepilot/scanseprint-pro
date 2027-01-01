@@ -7,20 +7,50 @@ function renderLogs(logs) {
     .join('');
 }
 
+function playDoneChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      g.gain.setValueAtTime(0.001, now + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.28);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.3);
+    });
+  } catch {}
+}
+
+let prevPrintStatus = 'idle';
+
 function renderPrintState(st) {
   if (!st) return;
   const stage = el('printerStage');
   stage.className = `printer-stage ${st.status || 'idle'}`;
-  el('stageOrderTag').textContent = st.orderNo || 'STANDBY';
+  el('stageOrderTag').textContent = st.orderNo || '---';
+  el('stageLcdState').textContent =
+    st.status === 'printing' ? '●RUN' : st.status === 'printed' ? '✓OK' : 'RDY';
   el('stageLabel').textContent = st.label || 'Ready';
   el('stageProgress').style.width = `${st.progress || 0}%`;
   el('printedCount').textContent = String(st.printedCount || 0);
   el('stageKicker').textContent =
     st.status === 'printing'
-      ? '⚡ PRINTING LIVE'
+      ? '⚡ 3D PRINTING LIVE'
       : st.status === 'printed'
-      ? '✓ PRINT COMPLETE'
-      : '3D VIRTUAL ENGINE READY';
+      ? '✓ SHEET SAVED & READY'
+      : '3D PRINT ENGINE READY';
+
+  if (prevPrintStatus === 'printing' && st.status === 'printed') {
+    playDoneChime();
+  }
+  prevPrintStatus = st.status || 'idle';
 }
 
 function populateSelect(selectEl, printers, selectedValue) {
@@ -67,6 +97,8 @@ window.agentApi.onPrintState(renderPrintState);
 window.agentApi.getState().then(renderState);
 
 el('demoPrintBtn').addEventListener('click', () => window.agentApi.demoPrint());
+el('openFolderBtn').addEventListener('click', () => window.agentApi.openOutputFolder());
+el('lastFileBtn').addEventListener('click', () => window.agentApi.openLastOutput());
 
 el('pairBtn').addEventListener('click', async () => {
   el('pairError').textContent = '';

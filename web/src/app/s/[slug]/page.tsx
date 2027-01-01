@@ -94,6 +94,27 @@ export default function CustomerUploadPage() {
   const [idBackPreview, setIdBackPreview] = useState('');
   const [idProcessing, setIdProcessing] = useState(false);
 
+  // Instant live AI preview inside Customer Smart ID Card mode
+  useEffect(() => {
+    let cancelled = false;
+    async function refresh() {
+      try {
+        if (idFront) {
+          const cf = await cleanDocumentImage(idFront, { mode: idCleanMode, autoCrop: idAutoCrop, sharpen: true });
+          if (!cancelled) setIdFrontPreview(cf.dataUrl);
+        }
+        if (idBack) {
+          const cb = await cleanDocumentImage(idBack, { mode: idCleanMode, autoCrop: idAutoCrop, sharpen: true });
+          if (!cancelled) setIdBackPreview(cb.dataUrl);
+        }
+      } catch {
+        // ignore decode race
+      }
+    }
+    if (idFront || idBack) refresh();
+    return () => { cancelled = true; };
+  }, [idFront, idBack, idCleanMode, idAutoCrop]);
+
   // Load real shop directly from Supabase
   useEffect(() => {
     let alive = true;

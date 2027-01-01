@@ -1,6 +1,6 @@
 {
   "name": "printpay-agent",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Free Windows Auto-Print Desktop Agent for PrintPay (Electron + SumatraPDF CLI)",
   "main": "main.js",
   "scripts": {

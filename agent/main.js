@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -19,16 +19,88 @@ const activeJobsInFlight = new Set();
 const completedOrderIds = new Set();
 let logs = [];
 let detectedPrinters = [DEMO_PRINTER_NAME];
+let lastDemoOutputPath = '';
+
 let currentPrintState = {
   status: 'idle', // idle | printing | printed
   orderNo: '',
   label: 'Ready — waiting for orders or click Test Demo Print',
   progress: 0,
   printedCount: 0,
+  lastOutputPath: '',
 };
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const DEFAULT_SERVER_URL = 'https://scanseprint-pro.vercel.app';
+
+function getDemoOutputDir() {
+  const dir = path.join(app.getPath('documents'), 'PrintPay Demo Prints');
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/**
+ * Generates a real printable proof sheet HTML saved inside Documents/PrintPay Demo Prints/
+ * so Demo Virtual Printer produces a tangible, viewable & printable output!
+ */
+function writeDemoProofSheet({ orderNo, customerName, printerName, files, sourceLabel }) {
+  const dir = getDemoOutputDir();
+  const safeName = String(orderNo || 'DEMO').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const outPath = path.join(dir, `${safeName}.html`);
+  const rows = (files || [])
+    .map(
+      (f, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${String(f.originalName || 'document.pdf')}</strong></td>
+        <td>${String(f.colorMode || 'bw').toUpperCase()}</td>
+        <td>${f.paperSize || 'A4'} ${f.duplex ? '(Duplex)' : '(Single)'}</td>
+        <td>${f.copies || 1}x</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PrintPay Output — ${orderNo}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; padding: 32px; color: #0f172a; }
+    .sheet { max-width: 720px; margin: 0 auto; background: #fff; border: 2px solid #0f172a; border-radius: 16px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,.1); }
+    .badge { display: inline-block; background: #ea580c; color: #fff; font-weight: 900; padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+    h1 { margin: 14px 0 4px; font-size: 28px; }
+    .meta { color: #475569; font-size: 13px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+    th { background: #f8fafc; }
+    .ok { margin-top: 22px; background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; padding: 14px; border-radius: 12px; font-weight: 700; }
+    .btn { margin-top: 18px; background: #0f172a; color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    @media print { .btn { display: none; } body { background: #fff; padding: 0; } .sheet { border: none; box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <span class="badge">🖨️ PRINTPAY • ${sourceLabel || 'VIRTUAL DEMO OUTPUT'}</span>
+    <h1>Order ${orderNo}</h1>
+    <div class="meta">
+      Customer: <strong>${customerName || 'Test Print'}</strong> · Printer: <strong>${printerName}</strong><br/>
+      Completed: <strong>${new Date().toLocaleString('en-IN')}</strong>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>File</th><th>Mode</th><th>Paper</th><th>Copies</th></tr></thead>
+      <tbody>${rows || '<tr><td>1</td><td>Demo_Test_Page_A4.pdf</td><td>COLOR</td><td>A4 (Single)</td><td>1x</td></tr>'}</tbody>
+    </table>
+    <div class="ok">✓ Print job completed cleanly by PrintPay Agent v${APP_VERSION}! Real HP/Canon/Epson printing uses SumatraPDF silently.</div>
+    <button class="btn" onclick="window.print()">Print This Proof Sheet</button>
+  </div>
+</body>
+</html>`;
+
+  fs.writeFileSync(outPath, html, 'utf8');
+  lastDemoOutputPath = outPath;
+  return outPath;
+}
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'agent-config.json');
@@ -79,7 +151,7 @@ function addLog(message, level = 'info') {
 }
 
 function setPrintAnimation(patch) {
-  currentPrintState = { ...currentPrintState, ...patch };
+  currentPrintState = { ...currentPrintState, ...patch, lastOutputPath: lastDemoOutputPath };
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('agent:printState', currentPrintState);
   }
@@ -105,6 +177,7 @@ function updateTrayMenu() {
     { type: 'separator' },
     { label: 'Open Control Window', click: () => mainWindow && mainWindow.show() },
     { label: 'Test Demo Print', click: () => runDemoPrintTest() },
+    { label: 'Open Demo Prints Folder', click: () => shell.openPath(getDemoOutputDir()) },
     {
       label: config.paused ? 'Resume Auto-Print' : 'Pause Auto-Print',
       click: () => {
@@ -145,26 +218,41 @@ async function sendHeartbeat() {
 async function runDemoPrintTest() {
   if (currentPrintState.status === 'printing') return;
   const demoNo = `DEMO-${Math.floor(100 + Math.random() * 899)}`;
-  addLog(`Starting 3D Demo Virtual Print (${demoNo})…`, 'info');
-  setPrintAnimation({ status: 'printing', orderNo: demoNo, label: 'Preparing Demo A4 Sheet…', progress: 20 });
+  addLog(`Starting 3D Demo Print (${demoNo})…`, 'info');
+  setPrintAnimation({ status: 'printing', orderNo: demoNo, label: 'Spooling Demo A4 Sheet…', progress: 22 });
   await new Promise((r) => setTimeout(r, 900));
-  setPrintAnimation({ label: 'Feeding sheet into Demo Virtual Printer…', progress: 60 });
+  setPrintAnimation({ label: 'Laser pass & color calibration active…', progress: 60 });
   await new Promise((r) => setTimeout(r, 1200));
-  setPrintAnimation({ label: 'Finalizing & wiping temporary buffer…', progress: 92 });
-  await new Promise((r) => setTimeout(r, 900));
+
+  const savedPath = writeDemoProofSheet({
+    orderNo: demoNo,
+    customerName: config?.shopName || 'Demo Test Print',
+    printerName: DEMO_PRINTER_NAME,
+    sourceLabel: 'MANUAL DEMO TEST',
+    files: [{ originalName: 'PrintPay_Test_Sheet_A4.pdf', colorMode: 'color', paperSize: 'A4', duplex: false, copies: 1 }],
+  });
+
+  setPrintAnimation({ label: 'Saving proof sheet & opening preview…', progress: 92 });
+  await new Promise((r) => setTimeout(r, 600));
+
   setPrintAnimation({
     status: 'printed',
     orderNo: demoNo,
-    label: `Demo Print ${demoNo} completed cleanly!`,
+    label: `Saved! ${path.basename(savedPath)} ready to view.`,
     progress: 100,
     printedCount: currentPrintState.printedCount + 1,
+    lastOutputPath: savedPath,
   });
-  addLog(`Demo Virtual Printer finished ${demoNo}! (No paper used)`, 'ok');
+  addLog(`SAVED real demo output: ${savedPath}`, 'ok');
+
+  // Open the real printed proof sheet so user immediately sees it really printed!
+  shell.openPath(savedPath);
+
   setTimeout(() => {
     if (currentPrintState.orderNo === demoNo) {
-      setPrintAnimation({ status: 'idle', orderNo: '', label: 'Ready — waiting for orders or click Test Demo Print', progress: 0 });
+      setPrintAnimation({ status: 'idle', orderNo: '', label: 'Ready — click Test Demo Print or Start Printing on web', progress: 0 });
     }
-  }, 4000);
+  }, 6000);
 }
 
 async function pollAndProcessJobs() {
@@ -202,7 +290,6 @@ async function processSingleOrder(job) {
     progress: 18,
   });
 
-  // Notify web dashboard status = printing
   await fetch(`${config.serverUrl}/api/orders/${job.id}`, {
     method: 'PATCH',
     headers: {
@@ -215,12 +302,15 @@ async function processSingleOrder(job) {
   const tmpDir = path.join(os.tmpdir(), 'printpay-vault-tmp');
   if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
 
-  const filesToProcess = job.files?.length ? job.files : [{ id: 'demo', originalName: `${job.orderNo}.pdf`, colorMode: 'bw', copies: 1, paperSize: 'A4' }];
+  const filesToProcess = job.files?.length
+    ? job.files
+    : [{ id: 'demo', originalName: `${job.orderNo}.pdf`, colorMode: 'bw', copies: 1, paperSize: 'A4' }];
   let allOk = true;
+  let usedDemoMode = false;
 
   for (let idx = 0; idx < filesToProcess.length; idx++) {
     const fileJob = filesToProcess[idx];
-    const pct = Math.min(90, 25 + Math.round(((idx + 1) / filesToProcess.length) * 65));
+    const pct = Math.min(90, 28 + Math.round(((idx + 1) / filesToProcess.length) * 62));
     const targetPrinter = resolvePrinterName(fileJob, config.printerMap, detectedPrinters);
     const ext = path.extname(fileJob.originalName || '') || '.pdf';
     const tempFile = path.join(tmpDir, `${Date.now()}_${fileJob.id}${ext}`);
@@ -228,20 +318,20 @@ async function processSingleOrder(job) {
     try {
       setPrintAnimation({
         label: `${fileJob.originalName} → ${targetPrinter}`,
-        progress: pct - 15,
+        progress: pct - 14,
       });
 
       if (isDemoPrinter(targetPrinter) || !fileJob.downloadUrl) {
-        // Virtual Demo Printer simulation (zero hardware required!)
+        usedDemoMode = true;
         await printFileSilently({ filePath: tempFile, printerName: DEMO_PRINTER_NAME, fileJob });
-        addLog(`[DEMO PRINT] ${fileJob.originalName} → ${DEMO_PRINTER_NAME} (${String(fileJob.colorMode).toUpperCase()}, ${fileJob.copies}x).`, 'ok');
+        addLog(`[DEMO PRINT] ${fileJob.originalName} → ${DEMO_PRINTER_NAME}`, 'ok');
       } else {
         const dlRes = await fetch(`${config.serverUrl}${fileJob.downloadUrl}`, {
           headers: { Authorization: `Bearer ${config.token}` },
         });
         if (!dlRes.ok) {
-          // Graceful fallback to Demo animation log if cloud vault needs service_role key
-          addLog(`Cloud file stream HTTP ${dlRes.status} — switch printer to "${DEMO_PRINTER_NAME}" or add SUPABASE_SERVICE_ROLE_KEY in Vercel for raw PDF spooling.`, 'warn');
+          usedDemoMode = true;
+          addLog(`Cloud file download returned ${dlRes.status} — saving Demo Proof Sheet instead.`, 'warn');
           await printFileSilently({ filePath: tempFile, printerName: DEMO_PRINTER_NAME, fileJob });
         } else {
           const arr = await dlRes.arrayBuffer();
@@ -262,6 +352,18 @@ async function processSingleOrder(job) {
 
   if (allOk) {
     completedOrderIds.add(job.id);
+    if (usedDemoMode) {
+      const savedPath = writeDemoProofSheet({
+        orderNo: job.orderNo,
+        customerName: job.customerName,
+        printerName: DEMO_PRINTER_NAME,
+        sourceLabel: 'WEB ORDER → DEMO PRINTER',
+        files: filesToProcess,
+      });
+      addLog(`Saved order proof sheet: ${savedPath}`, 'ok');
+      shell.openPath(savedPath);
+    }
+
     await fetch(`${config.serverUrl}/api/orders/${job.id}`, {
       method: 'PATCH',
       headers: {
@@ -284,16 +386,16 @@ async function processSingleOrder(job) {
       if (currentPrintState.orderNo === job.orderNo) {
         setPrintAnimation({ status: 'idle', orderNo: '', label: 'Ready — waiting for orders or click Test Demo Print', progress: 0 });
       }
-    }, 5000);
+    }, 6000);
   }
 }
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 540,
-    height: 760,
+    width: 580,
+    height: 800,
     resizable: true,
-    title: 'PrintPay Agent v1.0.3',
+    title: 'PrintPay Agent v1.0.4',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -313,7 +415,7 @@ function createWindow() {
 app.whenReady().then(async () => {
   config = loadConfig();
   detectedPrinters = await listWindowsPrinters();
-  addLog(`Ready (v${APP_VERSION}). Found ${detectedPrinters.length} printer option(s) incl. Demo Virtual Printer.`);
+  addLog(`PrintPay Agent v${APP_VERSION} started (${detectedPrinters.length} printers incl. Demo Virtual Printer).`);
 
   const iconDataUrl =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVQ4y2NkYPj/n4EBCxg1gIGBgYGRkZFh8H8GBgYGRjQ2IwMDIwMDw/8MDAwMjIwMDIxIbEZGRgZGRkaG/////2dkZGRgZGBgYGD4jw8PdgNGDSAAAwAApXUP3V1aJ7cAAAAASUVORK5CYII=';
@@ -361,7 +463,7 @@ ipcMain.handle('agent:pair', async (_evt, { serverUrl, code, deviceName }) => {
   config.deviceName = deviceName || config.deviceName;
   saveConfig();
   await sendHeartbeat();
-  addLog(`Successfully paired with ${config.shopName}!`, 'ok');
+  addLog(`Paired with ${config.shopName}!`, 'ok');
   notifyState();
   return { ok: true, shopName: config.shopName };
 });
@@ -407,5 +509,19 @@ ipcMain.handle('agent:pollNow', async () => {
 
 ipcMain.handle('agent:demoPrint', async () => {
   await runDemoPrintTest();
+  return { ok: true };
+});
+
+ipcMain.handle('agent:openOutputFolder', async () => {
+  await shell.openPath(getDemoOutputDir());
+  return { ok: true };
+});
+
+ipcMain.handle('agent:openLastOutput', async () => {
+  if (lastDemoOutputPath && fs.existsSync(lastDemoOutputPath)) {
+    await shell.openPath(lastDemoOutputPath);
+    return { ok: true };
+  }
+  await shell.openPath(getDemoOutputDir());
   return { ok: true };
 });

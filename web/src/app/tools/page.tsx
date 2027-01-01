@@ -52,6 +52,42 @@ export default function FreeToolsPage() {
   const [idAutoCrop, setIdAutoCrop] = useState(true);
   const [idFrontPreview, setIdFrontPreview] = useState('');
   const [idBackPreview, setIdBackPreview] = useState('');
+  const [idPreviewBusy, setIdPreviewBusy] = useState(false);
+
+  // Instant live AI preview whenever Front, Back, Mode, or Auto-Crop changes
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshPreviews() {
+      if (!idFront && !idBack) return;
+      setIdPreviewBusy(true);
+      try {
+        if (idFront) {
+          const cf = await cleanDocumentImage(idFront, {
+            mode: idCleanMode,
+            autoCrop: idAutoCrop,
+            sharpen: true,
+          });
+          if (!cancelled) setIdFrontPreview(cf.dataUrl);
+        }
+        if (idBack) {
+          const cb = await cleanDocumentImage(idBack, {
+            mode: idCleanMode,
+            autoCrop: idAutoCrop,
+            sharpen: true,
+          });
+          if (!cancelled) setIdBackPreview(cb.dataUrl);
+        }
+      } catch {
+        // Ignore transient decode errors during file switch
+      } finally {
+        if (!cancelled) setIdPreviewBusy(false);
+      }
+    }
+    refreshPreviews();
+    return () => {
+      cancelled = true;
+    };
+  }, [idFront, idBack, idCleanMode, idAutoCrop]);
 
   // Photo / Signature Exact KB Resizer
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -329,10 +365,25 @@ export default function FreeToolsPage() {
                 Dashed cut border
               </label>
             </div>
-            {(idFrontPreview || idBackPreview) && (
-              <div className="flex flex-wrap gap-3 rounded-xl bg-emerald-50/70 p-3">
-                {idFrontPreview && <img src={idFrontPreview} alt="Cleaned Front" className="max-h-28 rounded border border-emerald-200 bg-white p-1" />}
-                {idBackPreview && <img src={idBackPreview} alt="Cleaned Back" className="max-h-28 rounded border border-emerald-200 bg-white p-1" />}
+            {(idFrontPreview || idBackPreview || idPreviewBusy) && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <p className="mb-2 text-xs font-bold text-emerald-900">
+                  {idPreviewBusy ? 'Updating live AI preview…' : 'Live AI Cleaned Preview (Front + Back on A4):'}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {idFrontPreview && (
+                    <div className="rounded-xl border border-emerald-200 bg-white p-2 text-center shadow-sm">
+                      <img src={idFrontPreview} alt="Cleaned Front" className="max-h-36 rounded" />
+                      <p className="mt-1 text-[10px] font-bold text-slate-600">FRONT</p>
+                    </div>
+                  )}
+                  {idBackPreview && (
+                    <div className="rounded-xl border border-emerald-200 bg-white p-2 text-center shadow-sm">
+                      <img src={idBackPreview} alt="Cleaned Back" className="max-h-36 rounded" />
+                      <p className="mt-1 text-[10px] font-bold text-slate-600">BACK</p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
             <button onClick={runIdCard} disabled={!idFront || busy} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
