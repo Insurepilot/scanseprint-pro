@@ -28,7 +28,7 @@ function renderState(state) {
     el('statusSubtitle').textContent = 'Not paired yet';
     el('pairSection').classList.remove('hidden');
     el('connectedSection').classList.add('hidden');
-    el('serverUrl').value = config.serverUrl || 'http://localhost:3000';
+    el('serverUrl').value = config.serverUrl || 'https://scanseprint-pro.vercel.app';
     el('deviceName').value = config.deviceName || 'Counter PC';
   } else {
     dot.className = config.paused ? 'dot paused' : 'dot online';

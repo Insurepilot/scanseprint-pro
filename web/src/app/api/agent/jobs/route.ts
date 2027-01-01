@@ -1,18 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { hashToken } from '@/lib/crypto';
 import { getPrimaryShop, listOrders, verifyAgentToken } from '@/lib/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function getAnonSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
 export async function GET(req: NextRequest) {
   const auth = req.headers.get('authorization') || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  const agent = verifyAgentToken(token);
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) {
+    return NextResponse.json({ error: 'Missing bearer token' }, { status: 401 });
+  }
 
+  // 1. Supabase RPC path
+  const sb = getAnonSupabase();
+  if (sb) {
+    const { data, error } = await sb.rpc('agent_get_jobs', {
+      p_token_hash: hashToken(token),
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!data) {
+      return NextResponse.json({ error: 'Unauthorized agent' }, { status: 401 });
+    }
+    return NextResponse.json(data);
+  }
+
+  // 2. Local fallback
+  const agent = verifyAgentToken(token);
   if (!agent) {
     return NextResponse.json({ error: 'Unauthorized agent' }, { status: 401 });
   }
-
   const shop = getPrimaryShop();
   const autoPrintPaid = Boolean(shop?.autoPrintPaid);
   const orders = listOrders({ shopId: agent.shopId, status: 'queued' });

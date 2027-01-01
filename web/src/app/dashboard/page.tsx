@@ -1095,10 +1095,54 @@ export default function DashboardPage() {
               </button>
             </div>
             {pairingCode && (
-              <div className="mt-4 rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50 p-5 text-center">
-                <p className="text-xs font-bold uppercase text-orange-700">Enter in Windows Print Agent</p>
-                <p className="mt-1 font-mono text-4xl font-black tracking-[0.25em] text-slate-900">{pairingCode.code}</p>
-                <p className="mt-1 text-[11px] text-slate-500">Expires at {new Date(pairingCode.expiresAt).toLocaleTimeString('en-IN')}</p>
+              <div className="mt-4 space-y-3 rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50 p-5">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Step 1 — Paste this Server URL in Windows Agent
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <input
+                      readOnly
+                      value={appOrigin}
+                      className="flex-1 rounded-lg border border-orange-200 bg-white px-3 py-2 font-mono text-xs font-bold text-blue-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(appOrigin);
+                        showToast('Server URL copied!');
+                      }}
+                      className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                    >
+                      Copy URL
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-orange-700">
+                    Step 2 — Enter this 6-Digit Pairing Code
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="flex-1 rounded-lg border border-orange-200 bg-white py-2 text-center font-mono text-3xl font-black tracking-[0.25em] text-slate-900">
+                      {pairingCode.code}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(pairingCode.code);
+                        showToast('6-digit code copied!');
+                      }}
+                      className="shrink-0 rounded-lg bg-slate-900 px-3 py-3 text-xs font-bold text-white hover:bg-slate-800"
+                    >
+                      Copy Code
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-center text-[11px] text-slate-500">
+                  Valid until {new Date(pairingCode.expiresAt).toLocaleTimeString('en-IN')} · One-time use
+                </p>
               </div>
             )}
           </div>

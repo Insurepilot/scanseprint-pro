@@ -17,7 +17,8 @@ let activeJobsInFlight = new Set();
 let logs = [];
 let detectedPrinters = [];
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
+const DEFAULT_SERVER_URL = 'https://scanseprint-pro.vercel.app';
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'agent-config.json');
@@ -27,13 +28,18 @@ function loadConfig() {
   try {
     const p = getConfigPath();
     if (fs.existsSync(p)) {
-      return JSON.parse(fs.readFileSync(p, 'utf8'));
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      // Auto-upgrade legacy localhost default when unpaired
+      if (!parsed.token && (!parsed.serverUrl || parsed.serverUrl === 'http://localhost:3000')) {
+        parsed.serverUrl = DEFAULT_SERVER_URL;
+      }
+      return parsed;
     }
   } catch {
     // ignore corrupt config
   }
   return {
-    serverUrl: 'http://localhost:3000',
+    serverUrl: DEFAULT_SERVER_URL,
     token: '',
     shopName: '',
     deviceName: os.hostname() || 'Shop Windows PC',
@@ -256,14 +262,18 @@ ipcMain.handle('agent:getState', async () => {
 });
 
 ipcMain.handle('agent:pair', async (_evt, { serverUrl, code, deviceName }) => {
-  const cleanUrl = (serverUrl || 'http://localhost:3000').replace(/\/+$/, '');
+  const cleanUrl = (serverUrl || DEFAULT_SERVER_URL).trim().replace(/\/+$/, '');
+  const cleanCode = String(code || '').replace(/\D/g, '').trim();
+  if (cleanCode.length !== 6) {
+    throw new Error('Please enter the exact 6-digit pairing code.');
+  }
   const res = await fetch(`${cleanUrl}/api/agent/pair`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, deviceName, appVersion: APP_VERSION }),
+    body: JSON.stringify({ code: cleanCode, deviceName, appVersion: APP_VERSION }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Pairing failed');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Pairing failed (HTTP ${res.status})`);
 
   config.serverUrl = cleanUrl;
   config.token = data.token;

@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { hashToken } from '@/lib/crypto';
 import { getOrderById, purgeOrderFilesManually, updateOrder, verifyAgentToken } from '@/lib/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function getAnonSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false } });
+}
 
 export async function GET(
   _req: NextRequest,
@@ -21,15 +30,35 @@ export async function PATCH(
 ) {
   try {
     const authHeader = req.headers.get('authorization');
+    const body = await req.json();
+
     if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7);
+      const token = authHeader.slice(7).trim();
+      const sb = getAnonSupabase();
+      if (sb && body.status) {
+        const { data, error } = await sb.rpc('agent_update_order_status', {
+          p_token_hash: hashToken(token),
+          p_order_id: context.params.id,
+          p_status: body.status,
+        });
+        if (error) {
+          return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+        if (!data) {
+          return NextResponse.json({ error: 'Invalid agent token' }, { status: 401 });
+        }
+        if (data.error) {
+          return NextResponse.json({ error: data.error }, { status: 400 });
+        }
+        return NextResponse.json(data);
+      }
+
       const agent = verifyAgentToken(token);
       if (!agent) {
         return NextResponse.json({ error: 'Invalid agent token' }, { status: 401 });
       }
     }
 
-    const body = await req.json();
     const result = updateOrder(context.params.id, {
       status: body.status,
       paymentStatus: body.paymentStatus,
