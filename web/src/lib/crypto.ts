@@ -2,7 +2,9 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'scanseprint-data')
+  : path.join(process.cwd(), 'data');
 const KEY_FILE = path.join(DATA_DIR, 'key.hex');
 
 declare global {
